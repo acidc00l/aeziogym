@@ -12,7 +12,7 @@ import { supersetUnits, moveRoutineEntry, cleanupSg, exLine, pickedExerciseConfi
 import { Thumb } from '../components/Media.jsx'
 import { glyphPicker, exercisePicker, exConfigSheet, confirmSheet, supersetSheet, printPlanSheet } from '../sheets.jsx'
 import { supersetMeta, setSupersetMeta } from '../lib/superset-meta.js'
-import { circuitOf, setCircuit, roundsPerStation, defaultCircuit, rememberRegular, restoreRegular } from '../lib/circuit.js'
+import { circuitOf, setCircuitAndSets, defaultCircuit, rememberRegular, restoreRegular } from '../lib/circuit.js'
 import { circuitLine, modeName, MODE_HINT } from '../lib/circuit-copy.js'
 import { fmtRest } from '../lib/duration.js'
 import Icon from '../components/Icon.jsx'
@@ -459,12 +459,7 @@ export default function RoutineEdit() {
   // so the session opens with the right number of sets to fill in.
   const saveGroup = (sg, meta) => edit(ex => {
     setSupersetMeta(ex, sg, meta)
-    setCircuit(ex, sg, meta.circuit)
-    if (meta.circuit) {
-      const members = ex.filter(e => e.sg === sg)
-      const n = roundsPerStation(meta.circuit, members.length)
-      for (const e of members) e.sets = n
-    }
+    setCircuitAndSets(ex, sg, meta.circuit)
     cleanupSg(ex)
   })
   const editSuperset = i => {

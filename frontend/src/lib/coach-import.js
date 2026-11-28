@@ -9,6 +9,7 @@ import { POLICIES_FOR } from './progression.js'
 import { bestWeightForEntry } from './history.js'
 import { insertChronological } from './backfill.js'
 import { stampWorkout } from './sync-merge.js'
+import { cleanCircuit, setCircuitAndSets } from './circuit.js'
 import { DEFAULT_GLYPH } from './glyphs.js'
 import { t } from './i18n.js'
 import { REST, stopPass, saveRotation, chooseFixedWeek } from './rotation.js'
@@ -57,6 +58,25 @@ function applyCoachConfig(ex, next) {
 
 const MAX_SEQUENCE = 28
 
+// Id fijo del grupo que crea un `type` del entrenador (fase238): reenviar el plan no acumula grupos.
+const COACH_GROUP = 'sg-aezio'
+const GROUP_KEYS = ['sg', 'sgName', 'sgRest', 'sgCircuit', 'preType']
+
+/**
+ * Tipo de rutina que fija el entrenador (fase238): circuit, amrap, emom, intervals o runwalk. Se pasa por las mismas
+ * funciones que usa la pantalla de la rutina (cleanCircuit recorta los valores a los límites de la app, con su valor
+ * por defecto si no son números). Un modo que la app no conoce se ignora entero: la rutina se aplica como normal.
+ */
+function parseType(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const m = raw.mode
+  if (m === 'runwalk') return cleanCircuit({ mode: 'intervals', program: 'runwalk', level: raw.level })
+  if (m === 'circuit' || m === 'amrap' || m === 'emom' || m === 'intervals') {
+    return cleanCircuit({ mode: m, rounds: raw.rounds, gap: raw.gap, cap: raw.cap, every: raw.every, count: raw.count, work: raw.work, rest: raw.rest })
+  }
+  return null
+}
+
 /**
  * Horario que fija el entrenador (fase237). Solo vale si es del formato acordado y refiere rutinas del propio plan;
  * si algo no cuadra se ignora entero (el plan se aplica igual, sin horario).
@@ -101,6 +121,7 @@ export function parseCoachPlan(raw, unit = 'kg') {
       name: String(r.name || t('Routine')),
       ex: r.ex.map(toConfig),
       ...(validProg(r.prog, 'reps') ? { prog: r.prog } : {}),
+      ...(parseType(r.type) ? { type: parseType(r.type) } : {}),
       ranges: r.ex.map(e => String(e.plan || ''))
     }))
   return {
@@ -178,8 +199,20 @@ export function applyCoachPlan(s, plan) {
       const mine = i >= 0 ? before.splice(i, 1)[0] : null
       return mine ? applyCoachConfig({ ...mine }, e) : { ...e }
     })
+    // Tipo de rutina (fase238). Con `type`, manda el entrenador: todos los ejercicios en un grupo con el reloj,
+    // también si el cliente había hecho sus propias superseries en esa rutina. Sin `type`, los grupos del cliente
+    // no se tocan, salvo los que creó un `type` anterior del entrenador (src.coachType): esos se quitan.
+    if (r.type) {
+      for (const e of ex) { for (const k of GROUP_KEYS) delete e[k]; e.sg = COACH_GROUP }
+      // Mismo nivel de correr/caminar que ya tenía: se conserva el avance (n) que haya hecho el cliente.
+      const old = current?.src?.coachType && current.ex.find(e => e.sgCircuit)?.sgCircuit
+      const keep = r.type.program === 'runwalk' && old && old.program === 'runwalk' && old.level === r.type.level
+      setCircuitAndSets(ex, COACH_GROUP, keep ? { ...r.type, n: old.n } : r.type)
+    } else if (current?.src?.coachType) {
+      for (const e of ex) for (const k of GROUP_KEYS) delete e[k]
+    }
     // El peso lo decide el entrenador: con `coachWeight` la app nunca lo cambia sola (progression.js)
-    const src = { plan: plan.planId, sig: signature(ex), ...(plan.coachWeight ? { coachWeight: true } : {}) }
+    const src = { plan: plan.planId, sig: signature(ex), ...(plan.coachWeight ? { coachWeight: true } : {}), ...(r.type ? { coachType: true } : {}) }
     if (current) {
       Object.assign(current, { name: r.name, ex, src })
       if (r.prog) current.prog = r.prog

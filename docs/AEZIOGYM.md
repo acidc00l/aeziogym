@@ -80,6 +80,16 @@ cambio de versión.
 | `workout-media` | `hash` (sha256 hex de 64). Cabecera opcional `Range: bytes=a-b` | 200 o 206 con el archivo (Content-Type guardado, `Accept-Ranges`, `Content-Range`, cabecera `X-Media-At` con la fecha `at` del medio en ms); 404 si ese hash no está en un `workouts[].media[]` ni en el `media` de una serie (`workouts[].entries[].sets[].media`, vídeo de forma), ni es su póster; 400 `bad hash`; 416 rango imposible; 403 `forbidden` |
 | `workout-media-list` | — | 200 `{ok:true,items:[{workoutId,d,hash,kind,mime,size,dur,at,poster,source,exId?,expiresAt}],usedBytes,quotaBytes,retentionDays}`; 404 `no such profile`; 403 `forbidden` |
 
+Tipo de rutina por día (fase238, AezioGym 1.4.5-aezio.6): cada rutina de un `bundle` puede llevar `type` (solo si el día no es
+Normal): `{"mode":"circuit","rounds":3,"gap":15}`, `{"mode":"amrap","cap":600}`, `{"mode":"emom","every":60,"count":10}`,
+`{"mode":"intervals","work":20,"rest":10,"rounds":8}` o `{"mode":"runwalk","level":1}`. La app (`applyCoachPlan`) mete todos los
+ejercicios de la rutina en un grupo (`sg-aezio`) con `sgCircuit` y las series que pide el reloj, con las mismas funciones que la
+pantalla de la rutina (`setCircuitAndSets`, `cleanCircuit`); los valores fuera de rango se recortan a los límites de la app y un
+modo desconocido se ignora entero (la rutina se aplica como normal). Con `type` manda el entrenador, aunque el cliente tuviera
+superseries propias en esa rutina; sin `type`, los grupos del cliente no se tocan, salvo los que creó un `type` anterior
+(`src.coachType`), que se quitan. Un `runwalk` reenviado con el mismo nivel conserva el avance del cliente. El ajuste de pautas
+(`patch`) no lleva tipo. La app :150 ignora `type`.
+
 `measure` (revisión de la Bitácora, un solo elemento para todo el historial): `{"kind":"measure","entries":[{"d":"AAAA-MM-DD", ...}]}`
 con 1 a 400 entradas. Claves permitidas de cada entrada (cualquier otra, o un valor fuera de rango, es 400 `bad item`
 para todo el elemento): `weight` (kg, 1–400), `chest`, `abdomen`, `hips`, `upperArmLeft`, `upperArmRight`, `thighLeft`,

@@ -98,6 +98,23 @@ export function setCircuit(ex, sg, cfg) {
 }
 
 /**
+ * Pone la configuración del reloj en el grupo `sg` de `ex` y a cada miembro tantas series como rondas
+ * necesita (roundsPerStation). Es lo que hace la pantalla de la rutina al guardar un grupo (views/RoutineEdit.jsx
+ * saveGroup) y lo que usa la importación del entrenador (lib/coach-import.js): una sola forma de escribirlo.
+ * No ordena los grupos (cleanupSg lo hace quien llama). Muta y devuelve `ex`.
+ */
+export function setCircuitAndSets(ex, sg, cfg) {
+  setCircuit(ex, sg, cfg)
+  const clean = cleanCircuit(cfg)
+  if (clean) {
+    const members = (ex || []).filter(e => e && e.sg === sg)
+    const n = roundsPerStation(clean, members.length)
+    for (const e of members) e.sets = n
+  }
+  return ex
+}
+
+/**
  * Plan → routine → Routine type (views/RoutineEdit.jsx) puts every exercise into one group and gives
  * each as many sets as the clock has rounds. Before that, each exercise keeps what it was as a
  * regular routine (`preType`: its sets and its own superset), so picking Regular again gives the
