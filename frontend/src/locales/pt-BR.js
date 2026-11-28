@@ -4335,6 +4335,8 @@ export const PT_BR_OVERRIDES = {
   "Ready to go up: your coach will adjust the weight.": "Pronto para subir: seu treinador vai ajustar a carga.",
   "Several sessions below target: keep the weight, your coach will review it.": "Várias sessões abaixo da meta: mantenha a carga, seu treinador vai revisá-la.",
   "Your coach sets the weight: {0} {1}.": "Seu treinador define a carga: {0} {1}.",
+  // --- Horario del entrenador (fase237) ---
+  "Your new plan is in the app, with the schedule your coach set.": "Seu novo plano já está no app, com o horário definido pelo seu treinador.",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

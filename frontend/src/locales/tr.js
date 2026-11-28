@@ -5982,4 +5982,6 @@ export default {
   "Ready to go up: your coach will adjust the weight.": "Artırmaya hazırsın: antrenörün ağırlığı ayarlayacak.",
   "Several sessions below target: keep the weight, your coach will review it.": "Birkaç antrenman hedefin altında: ağırlığı koru, antrenörün gözden geçirecek.",
   "Your coach sets the weight: {0} {1}.": "Ağırlığı antrenörün belirler: {0} {1}.",
+  // --- Horario del entrenador (fase237) ---
+  "Your new plan is in the app, with the schedule your coach set.": "Yeni planın uygulamada, antrenörünün belirlediği programla birlikte.",
 }

@@ -5982,4 +5982,6 @@ export default {
   "Ready to go up: your coach will adjust the weight.": "Gotowy na więcej: trener dostosuje ciężar.",
   "Several sessions below target: keep the weight, your coach will review it.": "Kilka sesji poniżej celu: zostań przy tym ciężarze, trener go sprawdzi.",
   "Your coach sets the weight: {0} {1}.": "Ciężar ustala trener: {0} {1}.",
+  // --- Horario del entrenador (fase237) ---
+  "Your new plan is in the app, with the schedule your coach set.": "Twój nowy plan jest już w aplikacji, z harmonogramem ustawionym przez trenera.",
 }

@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { parseCoachPlan, coachPlanChanges, applyCoachPlan, coachNextRoutine, applyCoachPatch, applyCoachPending, applyCoachConfirm, applyCoachMeasure } from './coach-import.js'
 import { EXDB } from './exercises.js'
+import { effectiveRoutineIds } from './history.js'
+import { queueOf } from './queue.js'
 import { mergeStates, stampChange } from './sync-merge.js'
 import { normalizeMeasurementEntry } from './measurements.js'
 
@@ -286,5 +288,106 @@ describe('applyCoachMeasure (revisión de Aezio)', () => {
     const s = base()
     expect(applyCoachPending(s, [{ kind: 'measure', key: 'k', ...item() }]).measures).toBe(2)
     expect(applyCoachPending(s, [{ kind: 'measure', key: 'k', ...item() }]).measures).toBe(0)
+  })
+})
+
+describe('horario del entrenador (fase237)', () => {
+  const day2 = n => ({ id: `aezio-36-${n}`, name: `Día ${n + 1}`, ex: [{ id: lift, sets: 3, reps: 8 }] })
+  const withSchedule = schedule => parseCoachPlan(raw([day2(0), day2(1), day2(2)], { schedule }))
+  const weekSch = (sig = 'abc123') => ({ mode: 'week', days: { 1: ['aezio-36-0'], 3: ['aezio-36-1'], 5: ['aezio-36-2'] }, sig })
+  const rotSch = (sig = 'rot111') => ({ mode: 'rotation', sequence: ['aezio-36-0', 'aezio-36-1', 'rest', 'aezio-36-2', 'rest'], sig })
+  const full = () => ({ ...state(), week: { 1: ['mine'] }, rotation: null, queue: null, scheduleMode: null, coachSchedule: null })
+
+  it('semana: pone S.week, el modo y guarda coachSchedule; sin cola de rotación', () => {
+    const s = full()
+    expect(applyCoachPlan(s, withSchedule(weekSch()))).toBe(true)
+    expect(s.week).toEqual({ 1: ['aezio-36-0'], 3: ['aezio-36-1'], 5: ['aezio-36-2'] })
+    expect(s.scheduleMode).toBe('week')
+    expect(queueOf(s)).toBe(null)
+    expect(s.coachSchedule).toMatchObject({ plan_id: 36, sig: 'abc123', mode: 'week' })
+    expect(s.coachSchedule.at).toBeGreaterThan(0)
+    // un lunes (2026-11-30) toca el día 1
+    expect(effectiveRoutineIds(s, '2026-11-30', '2026-11-28')).toEqual(['aezio-36-0'])
+  })
+  it('semana: quita la cola de rotación que hubiera', () => {
+    const s = full()
+    applyCoachPlan(s, withSchedule(rotSch('r1')))
+    expect(queueOf(s)).not.toBe(null)
+    applyCoachPlan(s, withSchedule(weekSch('w2')))
+    expect(queueOf(s)).toBe(null)
+    expect(s.scheduleMode).toBe('week')
+  })
+  it('rotación: crea la rotación y la cola, y hoy toca la primera rutina', () => {
+    const s = full()
+    expect(applyCoachPlan(s, withSchedule(rotSch()))).toBe(true)
+    expect(s.scheduleMode).toBe('rotation')
+    expect(s.rotation.sequence).toEqual(['aezio-36-0', 'aezio-36-1', 'rest', 'aezio-36-2', 'rest'])
+    const q = queueOf(s)
+    expect(q.ids).toEqual(['aezio-36-0', 'aezio-36-1'])
+    expect(q.rotationId).toBe(s.rotation.id)
+    expect(s.coachSchedule).toMatchObject({ plan_id: 36, sig: 'rot111', mode: 'rotation' })
+    const today = new Date(); const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
+    expect(effectiveRoutineIds(s, iso)[0]).toBe('aezio-36-0')
+  })
+  it('el mismo sig reenviado no pisa un cambio del cliente', () => {
+    const s = full()
+    applyCoachPlan(s, withSchedule(weekSch()))
+    s.week = { 2: ['aezio-36-0'] }
+    expect(applyCoachPlan(s, withSchedule(weekSch()))).toBe(false)
+    expect(s.week).toEqual({ 2: ['aezio-36-0'] })
+  })
+  it('un sig distinto sí lo aplica', () => {
+    const s = full()
+    applyCoachPlan(s, withSchedule(weekSch()))
+    s.week = { 2: ['aezio-36-0'] }
+    expect(applyCoachPlan(s, withSchedule({ ...weekSch('nuevo'), days: { 4: ['aezio-36-1'] } }))).toBe(true)
+    expect(s.week).toEqual({ 4: ['aezio-36-1'] })
+    expect(s.coachSchedule.sig).toBe('nuevo')
+  })
+  it('un horario inválido se ignora y el plan se aplica igual', () => {
+    const bad = [
+      { mode: 'month', days: {}, sig: 'x' },
+      { mode: 'week', days: { 9: ['aezio-36-0'] }, sig: 'x' },
+      { mode: 'week', days: { 1: ['aezio-99-0'] }, sig: 'x' },
+      { mode: 'week', days: { 1: ['aezio-36-0'] } },
+      { mode: 'rotation', sequence: ['aezio-36-0', 'otra'], sig: 'x' },
+      { mode: 'rotation', sequence: ['rest', 'rest'], sig: 'x' },
+      { mode: 'rotation', sequence: Array(29).fill('aezio-36-0'), sig: 'x' },
+      { mode: 'rotation', sequence: ['aezio-36-0'], sig: 'x'.repeat(100) },
+      'cadena'
+    ]
+    for (const sch of bad) {
+      const plan = withSchedule(sch)
+      expect(plan.schedule).toBe(null)
+      const s = full()
+      expect(applyCoachPlan(s, plan)).toBe(false)
+      expect(s.routines.map(r => r.id)).toEqual(['mine', 'aezio-36-0', 'aezio-36-1', 'aezio-36-2'])
+      expect(s.week).toEqual({ 1: ['mine'] })
+      expect(s.coachSchedule).toBe(null)
+    }
+  })
+  it('sin schedule no toca el horario, como antes', () => {
+    const s = full()
+    expect(applyCoachPlan(s, parseCoachPlan(raw([day2(0)])))).toBe(false)
+    expect(s.week).toEqual({ 1: ['mine'] })
+    expect(s.scheduleMode).toBe(null)
+    expect(s.coachSchedule).toBe(null)
+  })
+  it('el horario solo refiere rutinas que existen tras quitar las de planes anteriores', () => {
+    const s = full()
+    s.routines.push({ id: 'aezio-7-0', name: 'Viejo', ex: [], src: { plan: 7, sig: '[]' } })
+    s.week = { 2: ['aezio-7-0'] }
+    applyCoachPlan(s, withSchedule(weekSch()))
+    const ids = new Set(s.routines.map(r => r.id))
+    for (const v of Object.values(s.week)) for (const id of v) expect(ids.has(id)).toBe(true)
+    expect(s.week[2]).toBeUndefined()
+  })
+  it('applyCoachPending avisa de que el horario llegó del entrenador', () => {
+    const s = full()
+    const r = applyCoachPending(s, [{ kind: 'plan', bundle: raw([day2(0), day2(1), day2(2)], { schedule: weekSch() }) }])
+    expect(r.plans).toBe(1)
+    expect(r.scheduled).toBe(1)
+    const r2 = applyCoachPending(s, [{ kind: 'plan', bundle: raw([day2(0), day2(1), day2(2)], { schedule: weekSch() }) }])
+    expect(r2.scheduled).toBeUndefined()
   })
 })

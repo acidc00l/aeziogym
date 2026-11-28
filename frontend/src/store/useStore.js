@@ -125,6 +125,8 @@ export const DEF = {
   // to keep Rotation selected, and the weekday grid hidden, from the moment it's chosen in
   // Settings/Plan through to the first routine being added — there's no queue yet to derive it from.
   scheduleMode: null,
+  // Horario que fijó el entrenador de Aezio (fase237): { plan_id, sig, mode, at } o null. Con el mismo `sig` no se vuelve a aplicar.
+  coachSchedule: null,
   // Programmes (#159, lib/programmes.js): { [id]: programme }, merged per programme, and the one
   // running ({ id, startedOn, pausedOn?, cycle, bump, saved }) or null. Starting one writes its
   // schedule into `week` or `rotation` above, so everything that reads those follows it.
@@ -1988,7 +1990,8 @@ export const useStore = create((set, get) => {
           if (!isCurrent(tok) || owes()) return
           await api('/api/coach-pending/ack', { method: 'POST', body: JSON.stringify({ keys: items.map(i => i.key) }) })
           const { useUI } = await import('./useUI.js')
-          if (result.plans) useUI.getState().toast(t('Your new plan is in the app. Pick a day for each routine.'))
+          if (result.plans && result.scheduled) useUI.getState().toast(t('Your new plan is in the app, with the schedule your coach set.'))
+          else if (result.plans) useUI.getState().toast(t('Your new plan is in the app. Pick a day for each routine.'))
           else if (result.exercises) useUI.getState().toast(t('Your coach has adjusted some exercises in your routines.'))
           else if (result.confirmed) useUI.getState().toast(t('Your coach confirmed the workout you logged afterwards.'))
           else if (result.rejected) useUI.getState().toast(t('Your coach did not confirm the workout you logged afterwards.'))

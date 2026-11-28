@@ -5978,4 +5978,6 @@ export default {
   "Ready to go up: your coach will adjust the weight.": "Pasiruošę didinti: treneris pakoreguos svorį.",
   "Several sessions below target: keep the weight, your coach will review it.": "Kelios treniruotės žemiau tikslo: palik svorį, treneris jį peržiūrės.",
   "Your coach sets the weight: {0} {1}.": "Svorį nustato treneris: {0} {1}.",
+  // --- Horario del entrenador (fase237) ---
+  "Your new plan is in the app, with the schedule your coach set.": "Tavo naujas planas jau programėlėje, su trenerio nustatytu tvarkaraščiu.",
 }

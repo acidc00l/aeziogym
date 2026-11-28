@@ -11,6 +11,7 @@ import { insertChronological } from './backfill.js'
 import { stampWorkout } from './sync-merge.js'
 import { DEFAULT_GLYPH } from './glyphs.js'
 import { t } from './i18n.js'
+import { REST, stopPass, saveRotation, chooseFixedWeek } from './rotation.js'
 import { addWeighIn, removeWeighIn, readingsOf, dailyModeOf } from './weigh-ins.js'
 import { convertBodyWeight } from './units.js'
 import { normalizeMeasurementEntry, emptyMeasurement, MEASUREMENT_KEYS, DEFAULT_MEASUREMENT_KEYS } from './measurements.js'
@@ -54,6 +55,37 @@ function applyCoachConfig(ex, next) {
   return Object.assign(ex, next)
 }
 
+const MAX_SEQUENCE = 28
+
+/**
+ * Horario que fija el entrenador (fase237). Solo vale si es del formato acordado y refiere rutinas del propio plan;
+ * si algo no cuadra se ignora entero (el plan se aplica igual, sin horario).
+ */
+function parseSchedule(raw, routineIds) {
+  if (!raw || typeof raw !== 'object') return null
+  const sig = typeof raw.sig === 'string' ? raw.sig.trim() : ''
+  if (!sig || sig.length > 64) return null
+  const have = new Set(routineIds)
+  if (raw.mode === 'week') {
+    const src = raw.days
+    if (!src || typeof src !== 'object' || Array.isArray(src)) return null
+    const days = {}
+    for (const [k, ids] of Object.entries(src)) {
+      if (!/^[0-6]$/.test(k) || !Array.isArray(ids) || !ids.length) return null
+      if (!ids.every(id => typeof id === 'string' && have.has(id))) return null
+      days[k] = [...new Set(ids)]
+    }
+    return Object.keys(days).length ? { mode: 'week', days, sig } : null
+  }
+  if (raw.mode === 'rotation') {
+    const seq = raw.sequence
+    if (!Array.isArray(seq) || !seq.length || seq.length > MAX_SEQUENCE) return null
+    if (!seq.every(id => typeof id === 'string' && (id === REST || have.has(id)))) return null
+    return seq.some(id => id !== REST) ? { mode: 'rotation', sequence: [...seq], sig } : null
+  }
+  return null
+}
+
 /**
  * Valida lo recibido de Aezio. Una rutina con un ID que no sea de ese plan no se acepta.
  * Los pesos del plan van en kg: con `unit` en lb se convierten al pasar.
@@ -73,6 +105,7 @@ export function parseCoachPlan(raw, unit = 'kg') {
     }))
   return {
     planId,
+    schedule: parseSchedule(raw.schedule, routines.map(r => r.id)),
     coachWeight: raw.coach_weight === true,
     name: bundle.name,
     routines,
@@ -96,7 +129,37 @@ export function coachPlanChanges(S, plan) {
   }
 }
 
-/** Aplica el plan sobre el borrador `s` (dentro de store.update). */
+/**
+ * Pone el horario del entrenador (fase237) con las mismas funciones que usa la interfaz. Solo si su `sig` es nuevo:
+ * con el mismo no se toca nada, porque el cliente pudo cambiarlo a propósito. Devuelve true si lo aplicó.
+ */
+function applyCoachSchedule(s, plan) {
+  const sch = plan.schedule
+  if (!sch || s.coachSchedule?.sig === sch.sig) return false
+  const have = new Set(s.routines.map(r => r.id))
+  if (sch.mode === 'rotation') {
+    const seq = sch.sequence.filter(id => id === REST || have.has(id))
+    if (!seq.some(id => id !== REST)) return false
+    stopPass(s)
+    s.rotation = null
+    saveRotation(s, seq, plan.name || '')
+    s.scheduleMode = 'rotation'
+  } else {
+    const days = {}
+    for (const [d, ids] of Object.entries(sch.days)) {
+      const kept = ids.filter(id => have.has(id))
+      if (kept.length) days[d] = kept
+    }
+    if (!Object.keys(days).length) return false
+    stopPass(s)
+    chooseFixedWeek(s)
+    s.week = days
+  }
+  s.coachSchedule = { plan_id: plan.planId, sig: sch.sig, mode: sch.mode, at: Date.now() }
+  return true
+}
+
+/** Aplica el plan sobre el borrador `s` (dentro de store.update). Devuelve true si también puso el horario del entrenador. */
 export function applyCoachPlan(s, plan) {
   const incoming = new Set(plan.routines.map(r => r.id))
   // Un plan nuevo sustituye a los anteriores de Aezio: si se quedaran, el cliente vería los días repetidos.
@@ -122,6 +185,7 @@ export function applyCoachPlan(s, plan) {
       if (r.prog) current.prog = r.prog
     } else s.routines.push({ id: r.id, name: r.name, emoji: DEFAULT_GLYPH, ex, src, ...(r.prog ? { prog: r.prog } : {}) })
   })
+  return applyCoachSchedule(s, plan)
 }
 
 /**
@@ -273,7 +337,7 @@ export function applyCoachPending(s, items) {
   const result = { plans: 0, exercises: 0, confirmed: 0, rejected: 0, measures: 0 }
   for (const item of Array.isArray(items) ? items : []) {
     try {
-      if (item.kind === 'plan') { applyCoachPlan(s, parseCoachPlan(item.bundle, s.unit === 'lb' ? 'lb' : 'kg')); result.plans++ }
+      if (item.kind === 'plan') { if (applyCoachPlan(s, parseCoachPlan(item.bundle, s.unit === 'lb' ? 'lb' : 'kg'))) result.scheduled = (result.scheduled || 0) + 1; result.plans++ }
       else if (item.kind === 'patch') result.exercises += applyCoachPatch(s, item)
       else if (item.kind === 'measure') result.measures += applyCoachMeasure(s, item)
       else if (item.kind === 'confirm') { const c = applyCoachConfirm(s, item); result.confirmed += c.confirmed; result.rejected += c.rejected }

@@ -5948,4 +5948,6 @@ export default {
   "Ready to go up: your coach will adjust the weight.": "Sẵn sàng tăng: huấn luyện viên sẽ điều chỉnh mức tạ.",
   "Several sessions below target: keep the weight, your coach will review it.": "Nhiều buổi dưới mục tiêu: giữ nguyên mức tạ, huấn luyện viên sẽ xem lại.",
   "Your coach sets the weight: {0} {1}.": "Huấn luyện viên đặt mức tạ: {0} {1}.",
+  // --- Horario del entrenador (fase237) ---
+  "Your new plan is in the app, with the schedule your coach set.": "Kế hoạch mới của bạn đã có trong ứng dụng, kèm lịch tập do huấn luyện viên đặt.",
 };

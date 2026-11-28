@@ -87,6 +87,20 @@ describe('pullCoachPending', () => {
     expect(toast).toHaveBeenCalledWith('Your new plan is in the app. Pick a day for each routine.')
   })
 
+  it('con horario del entrenador lo aplica, sube el estado y el aviso ya no pide elegir días', async () => {
+    const b = { ...bundle(7), schedule: { mode: 'week', days: { 1: ['aezio-7-0'] }, sig: 's1' } }
+    server({ items: [{ key: 'k1', kind: 'plan', plan_id: 7, bundle: b }] })
+    signedIn(base())
+    await useStore.getState().pullCoachPending()
+    const S = useStore.getState().S
+    expect(S.week).toEqual({ 1: ['aezio-7-0'] })
+    expect(S.coachSchedule).toMatchObject({ plan_id: 7, sig: 's1', mode: 'week' })
+    expect(toast).toHaveBeenCalledWith('Your new plan is in the app, with the schedule your coach set.')
+    expect(toast).not.toHaveBeenCalledWith('Your new plan is in the app. Pick a day for each routine.')
+    const put = calls().indexOf('PUT /api/data')
+    expect(JSON.parse(api.mock.calls[put][1].body).state.coachSchedule.sig).toBe('s1')
+  })
+
   it('sin conexión para subirlo no hay ack, y al reintentar no pisa lo que el cliente editó entre medias', async () => {
     server({ items: [{ key: 'k1', kind: 'plan', plan_id: 7, bundle: bundle(7) }], putFails: true })
     signedIn(base())

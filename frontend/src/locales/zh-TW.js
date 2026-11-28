@@ -5975,4 +5975,6 @@ export default {
   "Ready to go up: your coach will adjust the weight.": "可以加重了：教練會調整重量。",
   "Several sessions below target: keep the weight, your coach will review it.": "連續幾次訓練未達目標：維持目前重量，教練會進行調整。",
   "Your coach sets the weight: {0} {1}.": "重量由教練設定：{0} {1}。",
+  // --- Horario del entrenador (fase237) ---
+  "Your new plan is in the app, with the schedule your coach set.": "你的新計畫已在應用程式中，並附有教練設定的訓練日程。",
 }

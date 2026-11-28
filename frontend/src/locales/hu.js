@@ -5985,4 +5985,6 @@ export default {
   "Ready to go up: your coach will adjust the weight.": "Készen állsz a növelésre: az edződ módosítja a súlyt.",
   "Several sessions below target: keep the weight, your coach will review it.": "Több edzés a cél alatt: tartsd a súlyt, az edződ felülvizsgálja.",
   "Your coach sets the weight: {0} {1}.": "A súlyt az edződ határozza meg: {0} {1}.",
+  // --- Horario del entrenador (fase237) ---
+  "Your new plan is in the app, with the schedule your coach set.": "Az új terved bent van az appban, az edződ által megadott beosztással.",
 }

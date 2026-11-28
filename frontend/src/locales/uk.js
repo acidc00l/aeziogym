@@ -5979,4 +5979,6 @@ export default {
   "Ready to go up: your coach will adjust the weight.": "Готові додати: тренер змінить вагу.",
   "Several sessions below target: keep the weight, your coach will review it.": "Кілька тренувань нижче за ціль: залиште вагу, тренер її перегляне.",
   "Your coach sets the weight: {0} {1}.": "Вагу задає тренер: {0} {1}.",
+  // --- Horario del entrenador (fase237) ---
+  "Your new plan is in the app, with the schedule your coach set.": "Твій новий план уже в застосунку, з розкладом, який задав тренер.",
 }
