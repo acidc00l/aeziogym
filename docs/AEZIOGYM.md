@@ -101,8 +101,9 @@ serie usa el peso del plan y las bandas no suben solas. La app :151 ignora todo 
 
 `measure` (revisión de la Bitácora, un solo elemento para todo el historial): `{"kind":"measure","entries":[{"d":"AAAA-MM-DD", ...}]}`
 con 1 a 400 entradas. Claves permitidas de cada entrada (cualquier otra, o un valor fuera de rango, es 400 `bad item`
-para todo el elemento): `weight` (kg, 1–400), `chest`, `abdomen`, `hips`, `upperArmLeft`, `upperArmRight`, `thighLeft`,
-`thighRight`, `calfLeft`, `calfRight` (cm, 1–300), `bodyFat` (%, 0–100) y `custom`: `{"aezio-muscle-kg":1–400,
+para todo el elemento): `weight` (kg, 1–400), `neck`, `shoulders`, `chest`, `waist` (cintura; `abdomen` se sigue aceptando), `abdomen`, `hips`,
+`upperArmLeft`, `upperArmRight`, `forearmLeft`, `forearmRight`, `wristLeft`, `wristRight`, `thighLeft`, `thighRight`,
+`calfLeft`, `calfRight`, `ankleLeft`, `ankleRight` (cm, 1–300; las claves nuevas y `waist` desde la :152), `bodyFat` (%, 0–100) y `custom`: `{"aezio-muscle-kg":1–400,
 "aezio-water-pct":0–100,"aezio-visceral":0–60,"aezio-fat-kg":1–400}`. La app (`applyCoachMeasure`) escribe el peso
 del día en `S.bodyweight` (en kg o lb según el perfil; la lectura de Aezio sustituye a las que hubiera ese día) y las
 medidas en `S.measurements` de esa fecha (en cm; las claves de Aezio ganan, el resto del día se conserva, nota

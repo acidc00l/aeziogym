@@ -223,6 +223,14 @@ describe('applyCoachMeasure (revisión de Aezio)', () => {
   const ent = (s, d) => s.measurements.find(m => m.d === d)
   const val = (e, id) => e.other.find(o => o.id === id)
 
+  it('acepta waist y las medidas nuevas (fase 240) y enciende las opcionales', () => {
+    const s = base()
+    const nuevas = { waist: 82, neck: 38, shoulders: 120, forearmLeft: 28, forearmRight: 28.5, wristLeft: 16, wristRight: 16.5, ankleLeft: 22, ankleRight: 22.5 }
+    expect(applyCoachMeasure(s, { kind: 'measure', entries: [{ d: '2026-11-03', ...nuevas }] })).toBe(1)
+    expect(ent(s, '2026-11-03')).toMatchObject(nuevas)
+    expect(s.measurementEnabled).toEqual(expect.arrayContaining(['wristLeft', 'wristRight', 'ankleLeft', 'ankleRight']))
+  })
+
   it('escribe peso y medidas por fecha, con la nota y las personalizadas con id fijo', () => {
     const s = base()
     expect(applyCoachMeasure(s, item())).toBe(2)

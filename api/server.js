@@ -261,9 +261,10 @@ const PENDING_MAX = 20;
 // the rest of the contract: a date that exists, numbers inside a range, only the keys listed.
 const MEASURE_MAX_ENTRIES = 400;
 const MEASURE_RANGES = {
-  weight: [1, 400], chest: [1, 300], abdomen: [1, 300], hips: [1, 300],
-  upperArmLeft: [1, 300], upperArmRight: [1, 300], thighLeft: [1, 300], thighRight: [1, 300],
-  calfLeft: [1, 300], calfRight: [1, 300], bodyFat: [0, 100]
+  weight: [1, 400], neck: [1, 300], shoulders: [1, 300], chest: [1, 300], waist: [1, 300], abdomen: [1, 300], hips: [1, 300],
+  upperArmLeft: [1, 300], upperArmRight: [1, 300], forearmLeft: [1, 300], forearmRight: [1, 300],
+  wristLeft: [1, 300], wristRight: [1, 300], thighLeft: [1, 300], thighRight: [1, 300],
+  calfLeft: [1, 300], calfRight: [1, 300], ankleLeft: [1, 300], ankleRight: [1, 300], bodyFat: [0, 100]
 };
 const MEASURE_CUSTOM_RANGES = {
   'aezio-muscle-kg': [1, 400], 'aezio-water-pct': [0, 100], 'aezio-visceral': [0, 60], 'aezio-fat-kg': [1, 400]

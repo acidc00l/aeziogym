@@ -214,6 +214,16 @@ test('coach-pending: perfil que no existe 404, elemento malo 400, tope de 20, y 
   assert.equal((await fetch(h.api + '/api/coach-pending/ack', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).status, 401);
 });
 
+test('coach-pending measure: waist y las medidas nuevas (fase240) se aceptan; una clave inventada sigue rechazándose', async t => {
+  const h = await startServer(t);
+  const post = item => h.internal('coach-pending', USER, { item });
+  const nuevas = { d: '2026-11-03', waist: 82, neck: 38, shoulders: 120, forearmLeft: 28, forearmRight: 28.5, wristLeft: 16, wristRight: 16.5, ankleLeft: 22, ankleRight: 22.5 };
+  assert.equal((await post({ kind: 'measure', entries: [nuevas] })).status, 200);
+  // abdomen se mantiene junto a waist
+  assert.equal((await post({ kind: 'measure', entries: [{ d: '2026-11-04', abdomen: 85, waist: 82 }] })).status, 200);
+  assert.equal((await post({ kind: 'measure', entries: [{ ...nuevas, claveInventada: 5 }] })).status, 400);
+});
+
 test('coach-pending measure: se acepta el elemento válido (hasta 400 fechas) y se rechaza lo que no cumple', async t => {
   const h = await startServer(t);
   const e = { d: '2026-11-01', weight: 80.5, chest: 100, abdomen: 85, hips: 98, upperArmLeft: 35, upperArmRight: 35.5, thighLeft: 58, thighRight: 58, calfLeft: 38, calfRight: 38, bodyFat: 18.2,
@@ -244,7 +254,10 @@ test('coach-pending measure: se acepta el elemento válido (hasta 400 fechas) y 
     { kind: 'measure', entries: [{ d: '2026-11-01', chest: 301 }] },
     { kind: 'measure', entries: [{ d: '2026-11-01', bodyFat: 101 }] },
     { kind: 'measure', entries: [{ d: '2026-11-01', bodyFat: -1 }] },
-    { kind: 'measure', entries: [{ d: '2026-11-01', neck: 40 }] },
+    { kind: 'measure', entries: [{ d: '2026-11-01', cuello: 40 }] },
+    { kind: 'measure', entries: [{ d: '2026-11-01', waist: 85, forearmLeft: 0 }] },
+    { kind: 'measure', entries: [{ d: '2026-11-01', ankleRight: 301 }] },
+    { kind: 'measure', entries: [{ d: '2026-11-01', waist: 85, claveInventada: 1 }] },
     { kind: 'measure', entries: [{ d: '2026-11-01', __proto__x: 1 }] },
     { kind: 'measure', entries: [{ d: '2026-11-01', custom: { 'aezio-visceral': 61 } }] },
     { kind: 'measure', entries: [{ d: '2026-11-01', custom: { 'aezio-water-pct': 101 } }] },
