@@ -266,9 +266,17 @@ const PLAN_KEYS = ['sets', 'reps', 'repsMin', 'sec', 'm', 'setsMax']
 // A carry's distance joined the plan in 1.4.5: a session stamped before that has no `m`, and is not
 // a changed plan for lacking it.
 const samePlan = (a, b) => PLAN_KEYS.every(k => (k === 'm' && (a.m == null || b.m == null)) || (a[k] ?? null) === (b[k] ?? null))
-/** Did the routine's sets or reps change since the session that stamped `planned`? */
-export function planChanged(planned, cfg) {
-  return !!planned && !samePlan(planned, plannedOf(cfg))
+/**
+ * Did the routine's sets or reps change since the session that stamped `planned`?
+ * With `withWeight` (a routine that comes from the coach, `routine.src`) a new plan weight counts
+ * too: the coach lowering the load for a lighter week must beat the last weight lifted. Only a
+ * weight the plan actually has counts (a cleared one says nothing), and an unset weight and 0 are
+ * the same. A routine of the client's own keeps leaving the weight to history.
+ */
+export function planChanged(planned, cfg, { withWeight = false } = {}) {
+  if (!planned) return false
+  if (!samePlan(planned, plannedOf(cfg))) return true
+  return withWeight && cfg.weight > 0 && ['reps', 'time'].includes(modeOf(cfg)) && (planned.weight ?? 0) !== cfg.weight
 }
 
 /**
@@ -597,7 +605,7 @@ export function nextPrescription(S, cfg, routine) {
   const across = lastAcrossRoutines(S)
   const borrowed = !!routine?.id && !across && last.rid !== routine.id
   const ownPlan = !across || !routine?.id || last.rid === routine.id
-  if (last.planned && ownPlan ? planChanged(last.planned, cfg) : borrowed) {
+  if (last.planned && ownPlan ? planChanged(last.planned, cfg, { withWeight: !!routine?.src }) : borrowed) {
     const why = borrowed ? ['First time in this routine, so starting from its own target.'] : ['Plan changed, so starting from your new target.']
     // The weight holds at what was last lifted, unless the plan's own weight is not the one the
     // session was built from: the same edit that turned 3 × 5 @ 100 into 3 × 10 @ 70 set 70,
