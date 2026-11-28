@@ -50,21 +50,21 @@ describe('importar un plan con progresión (fase236)', () => {
     expect(s.routines[0].src.coachWeight).toBeUndefined()
     expect(s.routines[0].prog).toBeUndefined()
   })
-  it('un plan reenviado no borra el descanso ni el incremento propios, y quita lo que el entrenador deja de mandar', () => {
+  it('un plan reenviado no borra el incremento propio; el descanso ya es del entrenador (fase 239) y se quita si no llega, igual que lo que el entrenador deja de mandar', () => {
     const s = { routines: [], week: {}, dayPlan: {} }
     applyCoachPlan(s, plan)
     Object.assign(s.routines[0].ex[0], { restSec: 120, inc: 2.5 })
     const again = parseCoachPlan(raw([day(0, [{ id: LIFT, sets: 4, reps: 8, weight: 85 }])], {}))
     applyCoachPlan(s, again)
-    expect(s.routines[0].ex[0]).toEqual({ id: LIFT, sets: 4, reps: 8, weight: 85, restSec: 120, inc: 2.5 })
+    expect(s.routines[0].ex[0]).toEqual({ id: LIFT, sets: 4, reps: 8, weight: 85, inc: 2.5 })
   })
-  it('un patch no borra el descanso ni el incremento propios y cambia el rango y la progresión', () => {
+  it('un patch no borra el incremento propio (el descanso, si no llega, se quita: fase 239) y cambia el rango y la progresión', () => {
     const s = { routines: [], week: {}, dayPlan: {} }
     applyCoachPlan(s, plan)
     Object.assign(s.routines[0].ex[0], { restSec: 90, inc: 1.25 })
     const n = applyCoachPatch(s, { changes: [{ routine: 'aezio-82-0', id: LIFT, sets: 3, reps: 8, repsMin: 8, repsMax: 10, prog: 'triple', setsMax: 5, weight: 80 }] })
     expect(n).toBe(1)
-    expect(s.routines[0].ex[0]).toEqual({ id: LIFT, sets: 3, reps: 10, repsMin: 8, prog: 'triple', setsMax: 5, weight: 80, restSec: 90, inc: 1.25 })
+    expect(s.routines[0].ex[0]).toEqual({ id: LIFT, sets: 3, reps: 10, repsMin: 8, prog: 'triple', setsMax: 5, weight: 80, inc: 1.25 })
     // El cliente ya había tocado la rutina (descanso, incremento): sigue contando como tocada
     expect(s.routines[0].src.sig).not.toBe(JSON.stringify(s.routines[0].ex))
   })

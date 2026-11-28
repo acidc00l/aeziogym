@@ -90,6 +90,15 @@ superseries propias en esa rutina; sin `type`, los grupos del cliente no se toca
 (`src.coachType`), que se quitan. Un `runwalk` reenviado con el mismo nivel conserva el avance del cliente. El ajuste de pautas
 (`patch`) no lleva tipo. La app :150 ignora `type`.
 
+Opciones del ejercicio (fase239, AezioGym 1.4.5-aezio.7): cada ejercicio de un `bundle` y cada cambio de un `patch` pueden llevar `restSec`
+(5-600 s), `tempo` («E-P-C-P», cada fase 0-9 o X), `intensifier` (`dropset` {count, pct}, `restpause` {restSec} o `cluster` {restSec}; los
+demás valores, como `totalReps` y `size`, los pone la app por defecto), `warmup` (`{"mode":"none"}`, `{"mode":"auto"}` o
+`{"mode":"own","rows":[{"pct":5-95,"reps":1-30}]}`, hasta 5 filas) y `note` (hasta 280 caracteres). Son del entrenador: se aplican con el valor
+recibido y, si un reenvío ya no los trae, se quitan; lo demás del cliente se conserva. Un valor inválido se ignora. El calentamiento
+recibido sustituye al contador antiguo `warmupSets`, y un `restSec` recibido quita el «sin temporizador» del cliente. Tempo e
+intensificador solo en series con repeticiones; en cardio solo `restSec` y `note`. En rutinas con `coach_weight`, la pirámide sin peso por
+serie usa el peso del plan y las bandas no suben solas. La app :151 ignora todo esto.
+
 `measure` (revisión de la Bitácora, un solo elemento para todo el historial): `{"kind":"measure","entries":[{"d":"AAAA-MM-DD", ...}]}`
 con 1 a 400 entradas. Claves permitidas de cada entrada (cualquier otra, o un valor fuera de rango, es 400 `bad item`
 para todo el elemento): `weight` (kg, 1–400), `chest`, `abdomen`, `hips`, `upperArmLeft`, `upperArmRight`, `thighLeft`,

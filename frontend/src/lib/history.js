@@ -661,6 +661,9 @@ export function buildSets(S, cfg, options = {}) {
  * moves to the next heavier band and starts again from the bottom of the range. An exercise
  * that also carries weight, or whose progression is off, keeps last time's bands.
  */
+// Rutina de un plan del entrenador con el peso fijado por él (src.coachWeight, fase 236/239).
+const coachWeightRoutine = (S, rid) => !!rid && !!(S?.routines || []).find(r => r && r.id === rid)?.src?.coachWeight
+
 function bandSeed(S, cfg, options = {}) {
   if (!cfg || modeOf(cfg) !== 'reps' || !usesBands(S, cfg.id, cfg)) return null
   const plan = setBandsOf({ bands: cfg.bands })
@@ -669,7 +672,8 @@ function bandSeed(S, cfg, options = {}) {
   const anyBands = lastWork.some(x => setBandsOf(x).length)
   if (!anyBands && !plan.length) return null
   const top = cfg.repsMax > 0 ? cfg.repsMax : cfg.reps
-  const climb = anyBands && cfg.prog !== 'off' && !(cfg.weight > 0) && top > 0 && lastWork.every(x => Number(x.r) >= top)
+  // Con el peso del entrenador la banda no sube sola: sube cuando él lo cambie.
+  const climb = !coachWeightRoutine(S, options.rid) && anyBands && cfg.prog !== 'off' && !(cfg.weight > 0) && top > 0 && lastWork.every(x => Number(x.r) >= top)
   const from = cfg.repsMin > 0 ? cfg.repsMin : cfg.reps
   return { plan, lastWork, anyBands, climb, from }
 }
@@ -807,6 +811,8 @@ function buildWorkSets(S, cfg, options = {}) {
       // Freestyle keeps reproducing what you did (preferLast) once there is something to copy.
       const planned = pyramidWeightAt(cfg, i)
       if (planned > 0 && !(preferLast && usable)) row.w = planned
+      // Plan del entrenador sin peso por serie: manda el peso del plan, no el de la última vez.
+      else if (cfg.weight > 0 && coachWeightRoutine(S, options.rid)) row.w = cfg.weight
       else if (useTarget && seed) row.w = seed.w
     }
     // A unilateral exercise logs each side on its own (issue #60): the row splits into L/R,

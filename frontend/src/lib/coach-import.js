@@ -6,7 +6,9 @@
 import { parsePlan } from './plan-share.js'
 import { isCardio, beatsWeight } from './exercises.js'
 import { POLICIES_FOR } from './progression.js'
-import { bestWeightForEntry } from './history.js'
+import { bestWeightForEntry, NOTE_MAX } from './history.js'
+import { normalizeTempo } from './tempo.js'
+import { cleanOwnRow, MAX_OWN_WARMUPS } from './warmup-ramp.js'
 import { insertChronological } from './backfill.js'
 import { stampWorkout } from './sync-merge.js'
 import { cleanCircuit, setCircuitAndSets } from './circuit.js'
@@ -21,18 +23,66 @@ const signature = ex => JSON.stringify(ex || [])
 
 // Lo que el entrenador decide de cada ejercicio. Al reenviar un plan o un ajuste se sustituyen
 // solo estas claves; lo demás (descanso, incremento, superserie…) es del cliente y se queda.
-const COACH_KEYS = ['sets', 'reps', 'sec', 'min', 'mode', 'weight', 'repsMin', 'prog', 'setsMax']
+// Fase 239: descanso, tempo, intensificador, calentamiento y nota también son del entrenador. Si en un reenvío
+// no llegan, se quitan. `warmupSets` (el contador antiguo) solo se quita cuando llega un calentamiento (applyCoachConfig).
+const COACH_KEYS = ['sets', 'reps', 'sec', 'min', 'mode', 'weight', 'repsMin', 'prog', 'setsMax', 'restSec', 'tempo', 'intensifier', 'warmup', 'warmupRows', 'note']
+const COACH_NOTE_MAX = Math.min(280, NOTE_MAX)
+
+const clampInt = (v, lo, hi) => {
+  const n = Math.round(Number(v))
+  return Number.isFinite(n) && n >= lo && n <= hi ? n : null
+}
+
+/**
+ * Opciones del ejercicio que fija el entrenador (fase 239), con la forma que guarda la hoja del ejercicio.
+ * Todo lo inválido se ignora. `reps` es el objetivo de repeticiones ya resuelto (para los valores por defecto
+ * del rest-pause y del cluster, como al elegirlos en la hoja). `kind`: 'reps' | 'time' | 'cardio'.
+ */
+function coachOptions(o, kind, reps) {
+  const out = {}
+  if (!o || typeof o !== 'object') return out
+  const rest = clampInt(o.restSec, 5, 600)
+  if (rest) out.restSec = rest
+  if (typeof o.note === 'string' && o.note.trim()) out.note = o.note.trim().slice(0, COACH_NOTE_MAX)
+  if (kind === 'cardio') return out
+  const w = o.warmup
+  if (w && typeof w === 'object' && !Array.isArray(w)) {
+    if (w.mode === 'none' || w.mode === 'auto') out.warmup = w.mode
+    else if (w.mode === 'own' && Array.isArray(w.rows)) {
+      const rows = w.rows.slice(0, MAX_OWN_WARMUPS)
+        .map(r => (r && clampInt(r.pct, 5, 95) && clampInt(r.reps, 1, 30) ? cleanOwnRow({ wp: r.pct, r: r.reps }) : null))
+        .filter(Boolean)
+      if (rows.length) { out.warmup = 'own'; out.warmupRows = rows }
+    }
+  }
+  if (kind !== 'reps') return out
+  const tempo = normalizeTempo(o.tempo)
+  if (tempo) out.tempo = tempo
+  const x = o.intensifier
+  if (x && typeof x === 'object') {
+    const secs = clampInt(x.restSec, 5, 600)
+    if (x.type === 'dropset') {
+      out.intensifier = { type: 'dropset', count: clampInt(x.count, 1, 5) || 1, pct: clampInt(x.pct, 5, 90) || 20 }
+    } else if (x.type === 'restpause') {
+      out.intensifier = { type: 'restpause', totalReps: clampInt(x.totalReps, 1, 100) || reps || 8, restSec: secs || 30 }
+    } else if (x.type === 'cluster') {
+      out.intensifier = { type: 'cluster', size: clampInt(x.size, 1, 50) || Math.min(3, Math.max(1, Math.round((reps || 9) / 3))), restSec: secs || 20 }
+    }
+  }
+  return out
+}
 
 // Una progresión que mande Aezio solo vale si la app la ofrece para ese modo.
 const validProg = (p, mode) => (typeof p === 'string' && (POLICIES_FOR[mode] || []).includes(p) ? p : null)
 
 function toConfig(e) {
   const sets = Math.max(1, Math.min(20, Math.round(Number(e.sets)) || 3))
-  if (isCardio(e.id)) return { id: e.id, sets, min: e.sec > 0 ? Math.max(1, Math.round(e.sec / 60)) : 20 }
+  const raw = e.coach
+  if (isCardio(e.id)) return { id: e.id, sets, min: e.sec > 0 ? Math.max(1, Math.round(e.sec / 60)) : 20, ...coachOptions(raw, 'cardio') }
   const weight = Number(e.weight) > 0 ? { weight: Number(e.weight) } : {}
   if (e.mode === 'time') {
     const prog = validProg(e.prog, 'time')
-    return { id: e.id, sets, mode: 'time', sec: Math.max(1, Math.round(Number(e.sec)) || 45), ...weight, ...(prog ? { prog } : {}) }
+    return { id: e.id, sets, mode: 'time', sec: Math.max(1, Math.round(Number(e.sec)) || 45), ...weight, ...(prog ? { prog } : {}), ...coachOptions(raw, 'time') }
   }
   // Con rango («8-10»), la doble va de repsMin a repsMax: reps es el tope, como en el editor.
   const min = Math.round(Number(e.repsMin))
@@ -40,19 +90,25 @@ function toConfig(e) {
   const range = min >= 1 && max > min && max <= 100
   const prog = validProg(e.prog, 'reps')
   const setsMax = Math.round(Number(e.setsMax))
+  const reps = range ? max : Math.max(1, Math.round(Number(e.reps)) || 10)
   return {
     id: e.id, sets,
-    reps: range ? max : Math.max(1, Math.round(Number(e.reps)) || 10),
+    reps,
     ...(range ? { repsMin: min } : {}),
     ...weight,
     ...(prog ? { prog } : {}),
-    ...(setsMax >= sets && setsMax <= 20 ? { setsMax } : {})
+    ...(setsMax >= sets && setsMax <= 20 ? { setsMax } : {}),
+    ...coachOptions(raw, 'reps', reps)
   }
 }
 
 // Pone en `ex` la configuración del entrenador sin tocar el resto de claves del ejercicio.
 function applyCoachConfig(ex, next) {
   for (const key of COACH_KEYS) delete ex[key]
+  // Un calentamiento del entrenador sustituye al contador antiguo de series de calentamiento.
+  if (next.warmup) delete ex.warmupSets
+  // El descanso del entrenador sustituye a «sin temporizador» del cliente.
+  if (next.restSec) delete ex.restOff
   return Object.assign(ex, next)
 }
 
@@ -113,7 +169,10 @@ function parseSchedule(raw, routineIds) {
 export function parseCoachPlan(raw, unit = 'kg') {
   const planId = Number(raw && raw.plan_id)
   if (!Number.isInteger(planId) || planId < 1) throw new Error(t('this isn’t an AezioGym plan file'))
-  const bundle = parsePlan({ ...raw, unit: 'kg' }, unit)
+  // parsePlan limpia a su manera el calentamiento, el intensificador y el descanso: el original va aparte (`coach`).
+  const stash = e => (e && typeof e === 'object' ? { ...e, coach: { restSec: e.restSec, tempo: e.tempo, intensifier: e.intensifier, warmup: e.warmup, note: e.note } } : e)
+  const withRaw = { ...raw, unit: 'kg', routines: Array.isArray(raw.routines) ? raw.routines.map(r => (r && Array.isArray(r.ex) ? { ...r, ex: r.ex.map(stash) } : r)) : raw.routines }
+  const bundle = parsePlan(withRaw, unit)
   const routines = bundle.routines
     .filter(r => typeof r.id === 'string' && r.id.startsWith(`aezio-${planId}-`) && r.ex.length)
     .map(r => ({
@@ -250,7 +309,7 @@ export function applyCoachPatch(s, patch) {
     const ex = routine && routine.ex.find(e => e.id === change.id)
     if (!ex) continue
     const untouched = routine.src.sig === signature(routine.ex)
-    const next = toConfig({ id: ex.id, sets: change.sets, reps: change.reps, repsMin: change.repsMin, repsMax: change.repsMax, sec: change.sec, mode: change.mode, weight: change.weight, prog: change.prog, setsMax: change.setsMax })
+    const next = toConfig({ id: ex.id, sets: change.sets, reps: change.reps, repsMin: change.repsMin, repsMax: change.repsMax, sec: change.sec, mode: change.mode, weight: change.weight, prog: change.prog, setsMax: change.setsMax, coach: change })
     applyCoachConfig(ex, next)
     // Si la rutina seguía tal como la mandó el entrenador, sigue contando como «sin tocar por el cliente»
     if (untouched) routine.src.sig = signature(routine.ex)
