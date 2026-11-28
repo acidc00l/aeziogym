@@ -4331,6 +4331,10 @@ export const PT_BR_OVERRIDES = {
   "iOS ends it after 8 hours, and a swipe removes it. It comes back with your next set.": "O iOS encerra depois de 8 horas, e um deslize remove. Volta com sua próxima série.",
   "Android Settings, Apps, AezioGym, Notifications.": "Configurações do Android, Apps, AezioGym, Notificações.",
   "Follows the main page. Switch this on to pick the details and buttons for this type yourself.": "Segue a página principal. Ative isto para escolher você mesmo os detalhes e os botões deste tipo.",
+  // --- Progresión de los planes de Aezio (fase236): el peso lo pone el entrenador ---
+  "Ready to go up: your coach will adjust the weight.": "Pronto para subir: seu treinador vai ajustar a carga.",
+  "Several sessions below target: keep the weight, your coach will review it.": "Várias sessões abaixo da meta: mantenha a carga, seu treinador vai revisá-la.",
+  "Your coach sets the weight: {0} {1}.": "Seu treinador define a carga: {0} {1}.",
 }
 
 export default { ...pt, ...PT_BR_OVERRIDES }

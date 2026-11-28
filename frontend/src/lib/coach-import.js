@@ -5,6 +5,7 @@
 // Contrato con la web: docs/AEZIOGYM.md, «Contrato Aezio ↔ AezioGym».
 import { parsePlan } from './plan-share.js'
 import { isCardio, beatsWeight } from './exercises.js'
+import { POLICIES_FOR } from './progression.js'
 import { bestWeightForEntry } from './history.js'
 import { insertChronological } from './backfill.js'
 import { stampWorkout } from './sync-merge.js'
@@ -16,12 +17,41 @@ import { normalizeMeasurementEntry, emptyMeasurement, MEASUREMENT_KEYS, DEFAULT_
 
 const signature = ex => JSON.stringify(ex || [])
 
+// Lo que el entrenador decide de cada ejercicio. Al reenviar un plan o un ajuste se sustituyen
+// solo estas claves; lo demás (descanso, incremento, superserie…) es del cliente y se queda.
+const COACH_KEYS = ['sets', 'reps', 'sec', 'min', 'mode', 'weight', 'repsMin', 'prog', 'setsMax']
+
+// Una progresión que mande Aezio solo vale si la app la ofrece para ese modo.
+const validProg = (p, mode) => (typeof p === 'string' && (POLICIES_FOR[mode] || []).includes(p) ? p : null)
+
 function toConfig(e) {
   const sets = Math.max(1, Math.min(20, Math.round(Number(e.sets)) || 3))
   if (isCardio(e.id)) return { id: e.id, sets, min: e.sec > 0 ? Math.max(1, Math.round(e.sec / 60)) : 20 }
   const weight = Number(e.weight) > 0 ? { weight: Number(e.weight) } : {}
-  if (e.mode === 'time') return { id: e.id, sets, mode: 'time', sec: Math.max(1, Math.round(Number(e.sec)) || 45), ...weight }
-  return { id: e.id, sets, reps: Math.max(1, Math.round(Number(e.reps)) || 10), ...weight }
+  if (e.mode === 'time') {
+    const prog = validProg(e.prog, 'time')
+    return { id: e.id, sets, mode: 'time', sec: Math.max(1, Math.round(Number(e.sec)) || 45), ...weight, ...(prog ? { prog } : {}) }
+  }
+  // Con rango («8-10»), la doble va de repsMin a repsMax: reps es el tope, como en el editor.
+  const min = Math.round(Number(e.repsMin))
+  const max = Math.round(Number(e.repsMax))
+  const range = min >= 1 && max > min && max <= 100
+  const prog = validProg(e.prog, 'reps')
+  const setsMax = Math.round(Number(e.setsMax))
+  return {
+    id: e.id, sets,
+    reps: range ? max : Math.max(1, Math.round(Number(e.reps)) || 10),
+    ...(range ? { repsMin: min } : {}),
+    ...weight,
+    ...(prog ? { prog } : {}),
+    ...(setsMax >= sets && setsMax <= 20 ? { setsMax } : {})
+  }
+}
+
+// Pone en `ex` la configuración del entrenador sin tocar el resto de claves del ejercicio.
+function applyCoachConfig(ex, next) {
+  for (const key of COACH_KEYS) delete ex[key]
+  return Object.assign(ex, next)
 }
 
 /**
@@ -38,10 +68,12 @@ export function parseCoachPlan(raw, unit = 'kg') {
       id: r.id,
       name: String(r.name || t('Routine')),
       ex: r.ex.map(toConfig),
+      ...(validProg(r.prog, 'reps') ? { prog: r.prog } : {}),
       ranges: r.ex.map(e => String(e.plan || ''))
     }))
   return {
     planId,
+    coachWeight: raw.coach_weight === true,
     name: bundle.name,
     routines,
     skipped: (Array.isArray(raw.skipped) ? raw.skipped : []).map(String),
@@ -75,11 +107,20 @@ export function applyCoachPlan(s, plan) {
     Object.keys(slots || {}).forEach(k => { if (gone.includes(slots[k])) delete slots[k] })
   }
   plan.routines.forEach(r => {
-    const ex = r.ex.map(e => ({ ...e }))
-    const src = { plan: plan.planId, sig: signature(ex) }
     const current = s.routines.find(x => x.id === r.id)
-    if (current) Object.assign(current, { name: r.name, ex, src })
-    else s.routines.push({ id: r.id, name: r.name, emoji: DEFAULT_GLYPH, ex, src })
+    // Un ejercicio que ya estaba conserva su configuración propia; solo cambia lo que manda el entrenador.
+    const before = current ? [...current.ex] : []
+    const ex = r.ex.map(e => {
+      const i = before.findIndex(x => x.id === e.id)
+      const mine = i >= 0 ? before.splice(i, 1)[0] : null
+      return mine ? applyCoachConfig({ ...mine }, e) : { ...e }
+    })
+    // El peso lo decide el entrenador: con `coachWeight` la app nunca lo cambia sola (progression.js)
+    const src = { plan: plan.planId, sig: signature(ex), ...(plan.coachWeight ? { coachWeight: true } : {}) }
+    if (current) {
+      Object.assign(current, { name: r.name, ex, src })
+      if (r.prog) current.prog = r.prog
+    } else s.routines.push({ id: r.id, name: r.name, emoji: DEFAULT_GLYPH, ex, src, ...(r.prog ? { prog: r.prog } : {}) })
   })
 }
 
@@ -112,9 +153,8 @@ export function applyCoachPatch(s, patch) {
     const ex = routine && routine.ex.find(e => e.id === change.id)
     if (!ex) continue
     const untouched = routine.src.sig === signature(routine.ex)
-    const next = toConfig({ id: ex.id, sets: change.sets, reps: change.reps, sec: change.sec, mode: change.mode, weight: change.weight })
-    for (const key of ['sets', 'reps', 'sec', 'min', 'mode', 'weight']) delete ex[key]
-    Object.assign(ex, next)
+    const next = toConfig({ id: ex.id, sets: change.sets, reps: change.reps, repsMin: change.repsMin, repsMax: change.repsMax, sec: change.sec, mode: change.mode, weight: change.weight, prog: change.prog, setsMax: change.setsMax })
+    applyCoachConfig(ex, next)
     // Si la rutina seguía tal como la mandó el entrenador, sigue contando como «sin tocar por el cliente»
     if (untouched) routine.src.sig = signature(routine.ex)
     changed++

@@ -262,6 +262,11 @@ export function plannedOf(cfg) {
 // progression leads (issue #232), and from there the work is a plain pull-up or dip.
 const climbsReps = cfg => isBw(cfg) || !isLoadedEq(cfg.id) || isAssisted(cfg)
 
+// The lines a coach's plan (fase236) shows where progression would have touched the weight.
+const COACH_READY = 'Ready to go up: your coach will adjust the weight.'
+const COACH_REVIEWS = 'Several sessions below target: keep the weight, your coach will review it.'
+const COACH_SETS_WEIGHT = 'Your coach sets the weight: {0} {1}.'
+
 const PLAN_KEYS = ['sets', 'reps', 'repsMin', 'sec', 'm', 'setsMax']
 // A carry's distance joined the plan in 1.4.5: a session stamped before that has no `m`, and is not
 // a changed plan for lacking it.
@@ -536,6 +541,10 @@ export function nextPrescription(S, cfg, routine) {
   // An exercise kept per gym (#988, lib/gym-split.js) progresses from this gym's (or brand's)
   // sessions only: 15 kg on one cable stack says nothing about the next weight on another.
   S = gymSplitView(S, cfg?.id)
+  // A plan from Aezio (fase236): the coach sets the weight, so progression never moves it — not up,
+  // not down, not an Epley deload. Reps (or sets, for triple) climb with the weight the plan names;
+  // at the top it holds and says so. The weight only changes when the coach changes it (planChanged).
+  const cw = !!routine?.src?.coachWeight
   const mode = modeOf(cfg)
   const policy = policyFor(cfg, routine, mode, profileRule(S))
   const unit = S.unit || 'kg'
@@ -582,6 +591,11 @@ export function nextPrescription(S, cfg, routine) {
   if (policy === 'ladder' && mode === 'reps') return ladderPrescription(S, cfg, last, policy)
   if (policy === 'undulating' && mode === 'reps') {
     const out = undulatingPrescription(S, cfg, { policy, inc, unit, owned, assisted })
+    if (out && cw) {
+      // The day's reps stay, the weight is the coach's: the plan's, or the last one lifted.
+      const weight = cfg.weight > 0 ? cfg.weight : last?.weight > 0 ? last.weight : out.weight
+      return { ...out, kind: 'hold', weight, why: [COACH_SETS_WEIGHT, weight, unit] }
+    }
     if (out) return out
   }
   if (!last) {
@@ -611,7 +625,8 @@ export function nextPrescription(S, cfg, routine) {
     // session was built from: the same edit that turned 3 × 5 @ 100 into 3 × 10 @ 70 set 70,
     // and 102.5 × 10 is a load never lifted for those reps. A routine whose weight nobody
     // touched still carries the one it was created with, so there the history decides.
-    const set = cfg.weight > 0 && last.planned && (last.planned.weight ?? null) !== cfg.weight ? { weight: cfg.weight } : null
+    // On a coach's plan the weight is always the plan's.
+    const set = cfg.weight > 0 && last.planned && (cw || (last.planned.weight ?? null) !== cfg.weight) ? { weight: cfg.weight } : null
     if (mode === 'time') return { policy, kind: 'hold', ...set, sec: cfg.sec || last.goal || undefined, why }
     if (!set && last.weight <= 0 && climbsReps(cfg)) return { policy, kind: 'hold', weight: 0, reps: cfg.reps || undefined, why }
     // A loaded lift logged at 0 had no weight typed in (see below): the plan's, if it has one.
@@ -647,7 +662,8 @@ export function nextPrescription(S, cfg, routine) {
     return { policy, kind: 'hold', sec: last.goal || cfg.sec, why: ['Came up short last time. Same target again.'] }
   }
 
-  const w = last.weight
+  // On a coach's plan the weight is the plan's (what was lifted off it is not a new weight).
+  const w = cw && cfg.weight > 0 ? cfg.weight : last.weight
   // Bodyweight work carries no external load, so there is nothing to add or take away —
   // "deload your push-ups to 2.5 kg" is not advice. Progress in reps instead. This runs ahead
   // of the individual policies because it is true for all of them. The trigger is work with no
@@ -745,6 +761,7 @@ export function nextPrescription(S, cfg, routine) {
     const step = repStep(cfg)
     const rows = tripleRowsOf(last, setsMin, setsMax, range3)
     const out = (kind, weight, next, why) => ({ policy, kind, weight, reps: next[0], sets: next.length, rowReps: next, why })
+    if (cw && stalls >= deloadAt) return out('hold', w, rows, [COACH_REVIEWS])
     if (stalls >= deloadAt) {
       // Back to the start of a cycle at a lighter load. Epley picks it: the estimated max from
       // the stalled session's top aim, less the deload factor, at the bottom of the range, on
@@ -782,6 +799,7 @@ export function nextPrescription(S, cfg, routine) {
       return out('hold', w, [...got.slice(0, n - 1).map(() => top), aim], ['Same weight, aim for {0} reps on the last set.', aim])
     }
     if (n < setsMax) return out('up', w, [...got.map(() => top), bottom], ['{0} reps in every set! Add a set at {1} reps.', top, bottom])
+    if (cw) return out('hold', w, got.map(() => top), [COACH_READY])
     return out('up', harder(w, inc), startRows(bottom), assisted
       ? ['Top of the range on all {0} sets. {1} {2} less help, back to {3} sets of {4}.', n, inc, unit, setsMin, bottom]
       : ['Top of the range on all {0} sets. {1} {2} more, back to {3} sets of {4}.', n, inc, unit, setsMin, bottom])
@@ -794,6 +812,8 @@ export function nextPrescription(S, cfg, routine) {
     // The target the last session was held to, inside today's range: a session from before the
     // switch to this rule held to the top of the range starts where it stands.
     const aim = Math.min(top, Math.max(bottom, last.goal || bottom))
+    if (cw && last.ok && aim >= top) return { policy, kind: 'hold', weight: w, reps: top, why: [COACH_READY] }
+    if (cw && !last.ok && stalls >= deloadAt) return { policy, kind: 'hold', weight: w, reps: aim, why: [COACH_REVIEWS] }
     if (last.ok && aim >= top) {
       if (topped(w)) return toppedOut(w, { reps: top })
       const up = harder(w, inc)
@@ -827,6 +847,8 @@ export function nextPrescription(S, cfg, routine) {
     const { start, floor } = densityRestOf(S, cfg)
     const had = last.target && last.target.restSec > 0 ? last.target.restSec : start
     const rest = Math.min(start, Math.max(floor, had))
+    if (cw && last.ok && rest - DENSITY_STEP < floor) return { policy, kind: 'hold', weight: w, rest, why: [COACH_READY] }
+    if (cw && !last.ok && stalls >= deloadAt && rest >= start) return { policy, kind: 'hold', weight: w, rest, why: [COACH_REVIEWS] }
     if (last.ok && rest - DENSITY_STEP >= floor) {
       const next = rest - DENSITY_STEP
       return { policy, kind: 'hold', weight: w, rest: next, why: ['Every set clean. Same weight with {0}s less rest: {1}s.', DENSITY_STEP, next] }
@@ -862,6 +884,8 @@ export function nextPrescription(S, cfg, routine) {
     // from before the exercise moved to double progression. Hitting it is compliance with that
     // session, not "reached the top". Double progression must not add weight until every set
     // actually reaches the top of the range (issue #278).
+    if (cw && last.ok && last.low >= top) return { policy, kind: 'hold', weight: w, reps: top, why: [COACH_READY] }
+    if (cw && stalls >= deloadAt) return { policy, kind: 'hold', weight: w, reps: Math.min(top, Math.max(bottom, last.low + repStep(cfg))), why: [COACH_REVIEWS] }
     if (last.ok && last.low >= top) {
       if (topped(w)) return toppedOut(w, { reps: top })
       const up = harder(w, inc)
@@ -890,6 +914,10 @@ export function nextPrescription(S, cfg, routine) {
   }
 
   // linear + greyskull
+  if (cw) {
+    if (last.ok) return { policy, kind: 'hold', weight: w, why: [COACH_READY] }
+    if (stalls >= deloadAt) return { policy, kind: 'hold', weight: w, why: [COACH_REVIEWS] }
+  }
   if (last.ok) {
     // Greyskull's final set is taken to failure: double the target reps there and you have
     // earned a double jump.

@@ -5978,4 +5978,8 @@ export default {
   "Very tired": "Muy cansado",
   "You have already answered several times today.": "Ya has respondido varias veces hoy.",
   "Zero stress / focused": "Cero estrés / enfocado",
+  // --- Progresión de los planes de Aezio (fase236): el peso lo pone el entrenador ---
+  "Ready to go up: your coach will adjust the weight.": "Listo para subir: tu entrenador ajustará el peso.",
+  "Several sessions below target: keep the weight, your coach will review it.": "Varias sesiones por debajo: mantén el peso, tu entrenador lo revisará.",
+  "Your coach sets the weight: {0} {1}.": "Tu entrenador fija el peso: {0} {1}.",
 }
