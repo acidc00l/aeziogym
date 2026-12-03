@@ -41,3 +41,8 @@ export function restNextLine(S, forIdx) {
 
 /** The notification's title at the end of a rest: the next set when there is one. */
 export const restOverTitle = line => (line ? t('Rest’s over: {0}', line) : t('Rest’s over. Next set!'))
+
+/** The one notice for the end of a rest on the web, shown by the server's push or, when the push
+ *  cannot ring, by the page: a short title and the next set as the body ("Rest’s over" /
+ *  "Bench press, 80 kg × 8"). With no set left the title says it in general words and there is no body. */
+export const restNotice = line => (line ? { title: t('Rest’s over'), body: line } : { title: t('Rest’s over. Next set!'), body: '' })

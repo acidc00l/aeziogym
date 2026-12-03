@@ -1,6 +1,6 @@
 // Q6: the notification at the end of a rest names the set waiting, not just "Next set!".
 import { describe, expect, it } from 'vitest'
-import { restNextLine, restOverTitle } from './rest-next.js'
+import { restNextLine, restOverTitle, restNotice } from './rest-next.js'
 
 const S = (entries, over = {}) => ({ unit: 'kg', active: { id: 'a', cur: 0, entries }, ...over })
 const bench = { id: '0025', target: { mode: 'reps' }, sets: [{ w: 80, r: 8, done: true }, { w: 80, r: 8, done: false }] }
@@ -29,5 +29,12 @@ describe('the next set, in a line', () => {
     expect(restNextLine(S([done]), 0)).toBe('')
     expect(restOverTitle('')).toBe('Rest’s over. Next set!')
     expect(restNextLine({}, 0)).toBe('')
+  })
+})
+
+describe('the notice for the end of a rest (fase262)', () => {
+  it('a short title and the set as the body; with no set, the general title and no body', () => {
+    expect(restNotice('Bench press, 80 kg × 8')).toEqual({ title: 'Rest’s over', body: 'Bench press, 80 kg × 8' })
+    expect(restNotice('')).toEqual({ title: 'Rest’s over. Next set!', body: '' })
   })
 })

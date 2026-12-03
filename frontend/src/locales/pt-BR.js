@@ -4,6 +4,8 @@
 import pt from './pt.js'
 
 export const PT_BR_OVERRIDES = {
+  // --- aviso de fim de descanso (fase262): el mismo título que manda la API en pt-BR ---
+  "Rest’s over": "Descanso terminado",
   // --- Settings first screen in groups (#1105); "Watches" (Relógios) is inherited ---
   "Set once": "Configurar uma vez",
   "Connections": "Conexões",

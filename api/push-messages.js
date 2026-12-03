@@ -68,14 +68,19 @@ export function routineEmoji(value) {
 }
 
 /** The end of a rest. `next` is the set waiting ("Bench press, 80 kg × 8"), already in the
- *  person's language from the app; without one the body says it in general words. */
-export function restTimerPush(lang, next = null) {
+ *  person's language from the app; without one the body says it in general words. `title` is the
+ *  app's own wording of the title (all its languages, not only the five of this file): when it
+ *  comes, it is used with the set as the body, or with no body when there is no set. */
+export function restTimerPush(lang, next = null, title = null) {
   const copy = copyFor(lang);
   const line = cleanNext(next);
+  const own = cleanText(title, 80);
+  if (own) return { title: own, body: line, tag: 'rest-timer' };
   return { title: copy.restTitle, body: line || copy.restBody, tag: 'rest-timer' };
 }
 // What a client may put in the body: one line of plain text, at most 120 characters.
-export const cleanNext = v => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) : '');
+const cleanText = (v, max) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '');
+export const cleanNext = v => cleanText(v, 120);
 
 export function testPush(lang) {
   return { title: 'AezioGym', body: copyFor(lang).testBody, tag: 'test' };

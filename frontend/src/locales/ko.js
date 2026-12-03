@@ -4545,6 +4545,7 @@ export default {
   "Typed in by hand. Give it one test run at the turnstile.": "직접 입력한 코드예요. 출입 게이트에서 한 번 시험해 보세요.",
   "Use this code": "이 코드 사용",
   "Rest’s over: {0}": "휴식 끝: {0}",
+  "Rest’s over": "휴식 끝",
   "{0} s": "{0}초",
   "Back to 3 × 10": "3 × 10으로 되돌리기",
   "Cardio keeps starting as one block of time.": "유산소는 그대로 한 덩어리 시간으로 시작해요.",

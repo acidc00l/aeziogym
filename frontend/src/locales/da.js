@@ -4500,6 +4500,7 @@ export default {
   "Typed in by hand. Give it one test run at the turnstile.": "Indtastet i hånden. Giv den en prøvetur ved tælleapparatet.",
   "Use this code": "Brug denne kode",
   "Rest’s over: {0}": "Pausen er slut: {0}",
+  "Rest’s over": "Pausen er slut",
   "{0} s": "{0} s",
   "Back to 3 × 10": "Tilbage til 3 × 10",
   "Cardio keeps starting as one block of time.": "Kondition starter stadig som én blok tid.",

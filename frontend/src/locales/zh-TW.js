@@ -4538,6 +4538,7 @@ export default {
   "Typed in by hand. Give it one test run at the turnstile.": "這是手動輸入的，去閘門試一次吧。",
   "Use this code": "使用這個條碼",
   "Rest’s over: {0}": "休息結束：{0}",
+  "Rest’s over": "休息結束",
   "{0} s": "{0} 秒",
   "Back to 3 × 10": "恢復為 3 × 10",
   "Cardio keeps starting as one block of time.": "有氧仍然以一整段時間開始。",

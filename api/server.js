@@ -411,7 +411,16 @@ if (Array.isArray(db.subs)) {
 // client re-sends its subscription with its id on every boot, so an id that changed heals there.
 async function sendPush(userId, payload, deviceId) {
   let subs = db.subs.filter(s => s.userId === userId);
-  if (deviceId) subs = subs.filter(s => !s.deviceId || s.deviceId === deviceId);
+  if (deviceId) {
+    subs = subs.filter(s => !s.deviceId || s.deviceId === deviceId);
+    // One alert per device (fase262). A browser can hold more than one row: an id-less one from
+    // before device ids, or the endpoint it had before the push service rotated it, which stays
+    // until the service answers 404/410. Each row is a notification on the same screen, so with
+    // rows that carry this device's id the id-less ones are left out (they heal with the id on
+    // the client's next boot), and of the rows with the id only the newest is rung.
+    const mine = subs.filter(s => s.deviceId === deviceId);
+    if (mine.length) subs = [mine.reduce((a, s) => (String(s.created || '') > String(a.created || '') ? s : a))];
+  }
   if (!subs.length) return;
   const body = JSON.stringify(payload);
   let dirty = false;
@@ -473,7 +482,7 @@ const restKey = (userId, deviceId) => `${userId}:${deviceId || ''}`;
 // devices they train with. Each request with a new id used to leave another hour-long timer (and
 // its push to every id-less subscription) behind, without limit; past this many, the oldest goes.
 const MAX_REST_TIMERS_PER_USER = 5;
-function scheduleRestTimer(userId, deviceId, sec, lang, next = null) {
+function scheduleRestTimer(userId, deviceId, sec, lang, next = null, title = null) {
   const k = restKey(userId, deviceId);
   const t = restTimers.get(k);
   if (t) clearTimeout(t);
@@ -484,7 +493,7 @@ function scheduleRestTimer(userId, deviceId, sec, lang, next = null) {
   }
   restTimers.set(k, setTimeout(() => {
     restTimers.delete(k);
-    sendPush(userId, restTimerPush(lang, next), deviceId);
+    sendPush(userId, restTimerPush(lang, next, title), deviceId);
   }, sec * 1000));
 }
 function cancelRestTimer(userId, deviceId) {
@@ -3562,7 +3571,7 @@ const routes = {
     const n = typeof raw === 'number' || typeof raw === 'string' ? Number(raw) : NaN;
     if (!(n >= 1)) return json(res, 400, { error: 'seconds required' });
     const sec = Math.min(3600, Math.round(n));
-    scheduleRestTimer(user.id, deviceIdOf(body.deviceId), sec, readStateCached(user.id)?.lang, typeof body.next === 'string' ? body.next : null);
+    scheduleRestTimer(user.id, deviceIdOf(body.deviceId), sec, readStateCached(user.id)?.lang, typeof body.next === 'string' ? body.next : null, typeof body.title === 'string' ? body.title : null);
     json(res, 200, { ok: true });
   },
 

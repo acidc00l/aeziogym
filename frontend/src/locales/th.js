@@ -4556,6 +4556,7 @@ export default {
   "Typed in by hand. Give it one test run at the turnstile.": "พิมพ์ด้วยมือ ลองที่ประตูหมุนสักครั้ง",
   "Use this code": "ใช้โค้ดนี้",
   "Rest’s over: {0}": "หมดเวลาพัก: {0}",
+  "Rest’s over": "หมดเวลาพัก",
   "{0} s": "{0} วิ",
   "Back to 3 × 10": "กลับเป็น 3 × 10",
   "Cardio keeps starting as one block of time.": "คาร์ดิโอยังเริ่มเป็นช่วงเวลาเดียวเหมือนเดิม",

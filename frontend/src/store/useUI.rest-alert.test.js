@@ -55,7 +55,7 @@ describe('the local rest-over alert follows the Push switch', () => {
     const [title, opts] = showNotification.mock.calls[0]
     expect(title).toBe('Rest’s over. Next set!')
     expect(opts.tag).toBe('rest-timer')
-    expect(opts.body).toBeUndefined()
+    expect(opts.body).toBeUndefined()   // no set left to name: one general title, no body
   })
 
   // iOS ignores a tag's replacement (issue #172), so the page closes the previous one by hand
@@ -79,13 +79,15 @@ describe('the local rest-over alert follows the Push switch', () => {
 })
 
 describe('the rest-over alert names the next set (Q6)', () => {
-  it('the local notification and the server push both carry it', async () => {
+  it('the local notification carries it as the body, under a short title', async () => {
     subscription = { endpoint: 'https://push.example/x' }
     useStore.setState({ S: { ...useStore.getState().S, sound: false, unit: 'kg', active: { id: 'a', cur: 0, entries: [
       { id: 'x1', n: 'Bench press', target: { mode: 'reps' }, sets: [{ w: 80, r: 8, done: true }, { w: 82.5, r: 6, done: false }] }] } } })
     useUI.getState().startRest(2, 0)
     hide(true)
     await vi.advanceTimersByTimeAsync(3000)
-    expect(showNotification.mock.calls[0][0]).toBe('Rest’s over: Bench press, 82.5 kg × 6')
+    // title and body, as the server's push has them (fase262): "Rest’s over" / the set waiting
+    expect(showNotification.mock.calls[0][0]).toBe('Rest’s over')
+    expect(showNotification.mock.calls[0][1].body).toBe('Bench press, 82.5 kg × 6')
   })
 })

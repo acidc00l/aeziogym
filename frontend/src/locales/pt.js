@@ -4545,6 +4545,7 @@ export default {
   "Typed in by hand. Give it one test run at the turnstile.": "Escrito à mão. Testa-o uma vez no torniquete.",
   "Use this code": "Usar este código",
   "Rest’s over: {0}": "Acabou o descanso: {0}",
+  "Rest’s over": "Acabou o descanso",
   "{0} s": "{0} s",
   "Back to 3 × 10": "Voltar a 3 × 10",
   "Cardio keeps starting as one block of time.": "O cardio continua a começar como um único bloco de tempo.",

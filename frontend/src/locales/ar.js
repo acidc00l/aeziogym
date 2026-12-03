@@ -4600,6 +4600,7 @@ export default {
   "Typed in by hand. Give it one test run at the turnstile.": "أُدخل يدويًا. جرّبه مرة عند البوابة.",
   "Use this code": "استخدم هذا الرمز",
   "Rest’s over: {0}": "انتهت الراحة: {0}",
+  "Rest’s over": "انتهت الراحة",
   "{0} s": "{0} ث",
   "Back to 3 × 10": "العودة إلى 3 × 10",
   "Cardio keeps starting as one block of time.": "يبقى الكارديو يبدأ كفترة زمنية واحدة.",

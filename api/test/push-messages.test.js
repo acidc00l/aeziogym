@@ -89,3 +89,14 @@ test('los avisos en castellano coinciden con los de AezioGym en producción', ()
   // sin idioma conocido sigue cayendo al inglés
   assert.equal(restTimerPush('xx').title, 'Rest over 💪');
 });
+
+test('fase262: el título de la app manda en todos los idiomas y el cuerpo es solo la serie siguiente', () => {
+  assert.deepEqual(restTimerPush('de', 'Curl, 12 kg × 10', 'Pause vorbei'), { title: 'Pause vorbei', body: 'Curl, 12 kg × 10', tag: 'rest-timer' });
+  // sin serie: título general de la app y nada en el cuerpo (no un segundo texto genérico en inglés)
+  assert.deepEqual(restTimerPush('de', null, 'Pause vorbei. Nächster Satz!'), { title: 'Pause vorbei. Nächster Satz!', body: '', tag: 'rest-timer' });
+  // un título que no es texto, vacío o con caracteres de control se ignora o se limpia
+  assert.deepEqual(restTimerPush('es', 'Curl', { evil: true }), restTimerPush('es', 'Curl'));
+  assert.deepEqual(restTimerPush('es', null, '   '), restTimerPush('es'));
+  assert.equal(restTimerPush('es', null, 'a\nb\u202e').title, 'a b');
+  assert.equal(restTimerPush('es', null, 'x'.repeat(300)).title.length, 80);
+});

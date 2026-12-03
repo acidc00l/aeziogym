@@ -13,7 +13,7 @@ import { REST_MAX } from '../lib/duration.js'
 import { accentValue } from '../lib/accent.js'
 import { COUNT_IN_SEC, chainCues, heldSec, phaseLeft, resumedEnd, shouldWait } from '../lib/auto-holds.js'
 import { cues, bindCueState } from '../lib/spoken-cues.js'
-import { restNextLine, restOverTitle } from '../lib/rest-next.js'
+import { restNextLine, restOverTitle, restNotice } from '../lib/rest-next.js'
 
 // Timed holds that run themselves (lib/auto-holds.js): the workout screen hands in what comes
 // next and how to start it (bindAuto, views/Workout.jsx), this store runs the clocks. Without the
@@ -45,11 +45,25 @@ const autoMustWait = () => {
 // timer this browser's own: a desktop tab finishing its rest on screen used to cancel the
 // alert the phone in the gym was waiting for, because the server held one timer per account.
 // `next` names the set waiting ("Bench press, 80 kg × 8"), which the push carries as its body.
-const pushRestTimer = (sec, next = '') => { if (useStore.getState().user) api('/api/push/rest-timer', { method: 'POST', body: JSON.stringify({ seconds: sec, deviceId: deviceId(), ...(next ? { next } : {}) }) }).catch(() => {}) }
+//
+// A single notice per rest end (fase262): the push the server rings and the notice this page can
+// post itself are the same words and the same tag, but the system shows both when they land close
+// together (iOS ignores the tag). So `restPush` remembers whether a push is booked for the rest now
+// running, and the page posts its own only when it is not: a booking that failed (offline, the API
+// said no) or none at all (a guest). `title` is the app's wording, in every language it has.
+let restPush = null   // { state: 'pending' | 'booked' | 'failed' } for the rest running now
+const restPushCovers = () => !!restPush && restPush.state !== 'failed'
+const pushRestTimer = (sec, next = '') => {
+  if (!useStore.getState().user) { restPush = null; return }
+  const mine = restPush = { state: 'pending' }
+  const { title } = restNotice(next)
+  Promise.resolve(api('/api/push/rest-timer', { method: 'POST', body: JSON.stringify({ seconds: sec, deviceId: deviceId(), title, ...(next ? { next } : {}) }) }))
+    .then(() => { mine.state = 'booked' }, () => { mine.state = 'failed' })
+}
 // The set this rest is for, in a line (lib/rest-next.js): read when the end is booked or shown,
 // so a set edited during the rest is named as it now stands.
 const nextLine = () => { try { return restNextLine(useStore.getState().S, useUI.getState().timer?.forIdx) } catch { return '' } }
-const cancelPushRestTimer = () => { if (useStore.getState().user && !useStore.getState().tourSandbox) api('/api/push/rest-timer/cancel', { method: 'POST', body: JSON.stringify({ deviceId: deviceId() }) }).catch(() => {}) }
+const cancelPushRestTimer = () => { restPush = null; if (useStore.getState().user && !useStore.getState().tourSandbox) api('/api/push/rest-timer/cancel', { method: 'POST', body: JSON.stringify({ deviceId: deviceId() }) }).catch(() => {}) }
 
 // Books the end of a rest with whatever can announce it while the app is not looking: in the
 // Android app a native alarm and the countdown notification, everywhere else (and wherever that
@@ -59,6 +73,7 @@ const cancelPushRestTimer = () => { if (useStore.getState().user && !useStore.ge
 const bookRestEnd = (endsAt, totalSec, kind) => {
   // The tour's practice workout (useStore enterTourSandbox) rests on screen only.
   if (useStore.getState().tourSandbox) return
+  restPush = null
   const switching = kind === 'switch'
   const line = switching ? '' : nextLine()
   if (!MOBILE) { if (!switching) pushRestTimer(Math.max(1, Math.round((endsAt - Date.now()) / 1000)), line); return }
@@ -117,17 +132,18 @@ const maybeRestNotification = async () => {
   try {
     const reg = await navigator.serviceWorker?.getRegistration?.()
     if (!(await restAlertsOn(reg))) return
-    // Same tag as the server's push (api/push-messages.js): whichever lands second replaces the
-    // first instead of stacking a second banner. No body — it only repeated the title.
+    // Same words and tag as the server's push (api/push-messages.js). Only reached when no push is
+    // booked for this rest (see `restPush`), so it is the one notice, not a second one.
     // Android Chrome forbids the Notification constructor (Illegal constructor) - the
     // service-worker registration path is the one that actually pops there.
     const opts = { tag: 'rest-timer', icon: 'icon-512.png' }
     // iOS ignores the tag replacement (issue #172): close the previous one by hand, as the
     // worker does on a push, or the end of a rest leaves two banners stacked there.
     try { for (const n of (await reg?.getNotifications?.({ tag: 'rest-timer' })) || []) n.close() } catch { /* no getNotifications: the tag is all there is */ }
-    const title = restOverTitle(nextLine())
-    if (reg?.showNotification) { reg.showNotification(title, opts); return }
-    new Notification(title, opts)
+    const { title, body } = restNotice(nextLine())
+    const shown = body ? { ...opts, body } : opts
+    if (reg?.showNotification) { reg.showNotification(title, shown); return }
+    new Notification(title, shown)
   } catch {
     // Intentionally ignore: notification APIs vary by browser and policy in edge cases.
   }
@@ -278,8 +294,15 @@ const runRest = (set, get) => {
       // The native alarm is left armed: this tick can come a little early, and with the screen
       // locked it never runs at all.
       get().toast(t('Rest’s over. Next set!'))
-      if (!MOBILE) maybeRestNotification()
-      cancelPushRestTimer()
+      // The page is hidden and the server's push is booked for this end: that push is the notice
+      // (it rings at the same moment, so cancelling it here would race it and a second notice of
+      // our own would double it). Visible, the chime and the toast are the notice and the push is
+      // cancelled. Hidden with no push booked, the page's own notice is all there is.
+      if (restPushCovers() && (document.hidden || document.visibilityState === 'hidden')) restPush = null
+      else {
+        if (!MOBILE) maybeRestNotification()
+        cancelPushRestTimer()
+      }
       stopRestTicking()
       set({ timer: { ...tm, left: 0, ready: true } })
       return

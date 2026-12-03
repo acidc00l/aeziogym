@@ -4511,6 +4511,7 @@ export default {
   "Typed in by hand. Give it one test run at the turnstile.": "Zadáno ručně. Jednou ho vyzkoušej u turniketu.",
   "Use this code": "Použít tento kód",
   "Rest’s over: {0}": "Pauza skončila: {0}",
+  "Rest’s over": "Pauza skončila",
   "{0} s": "{0} s",
   "Back to 3 × 10": "Zpět na 3 × 10",
   "Cardio keeps starting as one block of time.": "Kardio dál začíná jedním blokem času.",

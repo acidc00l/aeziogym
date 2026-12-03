@@ -4545,6 +4545,7 @@ export default {
   "Typed in by hand. Give it one test run at the turnstile.": "हाथ से टाइप किया गया। एक बार टर्नस्टाइल पर आज़माएँ।",
   "Use this code": "यह कोड इस्तेमाल करें",
   "Rest’s over: {0}": "आराम खत्म: {0}",
+  "Rest’s over": "आराम खत्म",
   "{0} s": "{0} से",
   "Back to 3 × 10": "वापस 3 × 10",
   "Cardio keeps starting as one block of time.": "कार्डियो पहले की तरह समय के एक ब्लॉक से शुरू होता है।",

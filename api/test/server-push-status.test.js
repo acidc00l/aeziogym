@@ -132,6 +132,20 @@ test('a rest started on a device whose row has no id rings that row, never anoth
   assert.equal(sent(), 2, `after the repair the phone's alert goes to the phone alone:\n${h.log}`);
 });
 
+test('fase262: un solo aviso de fin de descanso por dispositivo aunque el navegador tenga varias filas', async t => {
+  // Cada fila es una notificación en la misma pantalla: una sin id (cliente anterior), el endpoint
+  // que el servicio push rotó y sigue guardado, el actual y el de otro dispositivo.
+  const old = { userId: 'u_test_1', endpoint: 'https://push.invalid/old', keys, created: '2026-01-01T00:00:00.000Z' };
+  const rotated = { userId: 'u_test_1', endpoint: 'https://push.invalid/rotated', keys, deviceId: 'dev_phone000', created: '2026-02-01T00:00:00.000Z' };
+  const current = { userId: 'u_test_1', endpoint: 'https://push.invalid/current', keys, deviceId: 'dev_phone000', created: '2026-03-01T00:00:00.000Z' };
+  const desk = { userId: 'u_test_1', endpoint: 'https://push.invalid/desk', keys, deviceId: 'dev_desk0000', created: '2026-01-01T00:00:00.000Z' };
+  const h = await startServer(t, [old, rotated, current, desk]);
+  const sent = () => (h.log.match(/push send failed u_test_1/g) || []).length;
+  assert.equal((await post(h, '/api/push/rest-timer', { seconds: 1, deviceId: 'dev_phone000', title: 'Se acabó el descanso', next: 'Curl, 12 kg × 10' })).status, 200);
+  await new Promise(r => setTimeout(r, 2500));
+  assert.equal(sent(), 1, `el aviso va a la fila más reciente del móvil y a ninguna más:\n${h.log}`);
+});
+
 test('another account cannot take over a subscription without its keys; the same browser can', async t => {
   const h = await startServer(t);
   const endpoint = 'https://push.example/victim';

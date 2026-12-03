@@ -4592,6 +4592,7 @@ export default {
   "Typed in by hand. Give it one test run at the turnstile.": "Inskriven för hand. Testa den en gång vid spärren.",
   "Use this code": "Använd koden",
   "Rest’s over: {0}": "Vilan är slut: {0}",
+  "Rest’s over": "Vilan är slut",
   "{0} s": "{0} s",
   "Back to 3 × 10": "Tillbaka till 3 × 10",
   "Cardio keeps starting as one block of time.": "Kondition börjar fortfarande som ett block tid.",

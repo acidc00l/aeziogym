@@ -4624,6 +4624,7 @@ export default {
   "Typed in by hand. Give it one test run at the turnstile.": "হাতে টাইপ করা। টার্নস্টাইলে একবার পরীক্ষা করুন।",
   "Use this code": "এই কোড ব্যবহার করুন",
   "Rest’s over: {0}": "বিশ্রাম শেষ: {0}",
+  "Rest’s over": "বিশ্রাম শেষ",
   "{0} s": "{0} সে",
   "Back to 3 × 10": "৩ × ১০-এ ফিরুন",
   "Cardio keeps starting as one block of time.": "কার্ডিও আগের মতোই এক টানা সময় দিয়ে শুরু হয়।",

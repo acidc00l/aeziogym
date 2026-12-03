@@ -4545,6 +4545,7 @@ export default {
   "Typed in by hand. Give it one test run at the turnstile.": "Elle yazıldı. Turnikede bir kez dene.",
   "Use this code": "Bu kodu kullan",
   "Rest’s over: {0}": "Dinlenme bitti: {0}",
+  "Rest’s over": "Dinlenme bitti",
   "{0} s": "{0} sn",
   "Back to 3 × 10": "3 × 10'a dön",
   "Cardio keeps starting as one block of time.": "Kardiyo yine tek bir süre bloğuyla başlar.",

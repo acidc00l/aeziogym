@@ -4511,6 +4511,7 @@ export default {
   "Typed in by hand. Give it one test run at the turnstile.": "دستی وارد شده. یک بار دم گیت امتحانش کن.",
   "Use this code": "استفاده از این کد",
   "Rest’s over: {0}": "استراحت تمام شد: {0}",
+  "Rest’s over": "استراحت تمام شد",
   "{0} s": "{0} ثانیه",
   "Back to 3 × 10": "برگشت به 3 × 10",
   "Cardio keeps starting as one block of time.": "کاردیو مثل قبل با یک بازهٔ زمانی شروع می‌شود.",

@@ -4510,6 +4510,7 @@ export default {
   "Typed in by hand. Give it one test run at the turnstile.": "Diketik manual. Coba sekali di gerbang putar.",
   "Use this code": "Pakai kode ini",
   "Rest’s over: {0}": "Istirahat selesai: {0}",
+  "Rest’s over": "Istirahat selesai",
   "{0} s": "{0} dtk",
   "Back to 3 × 10": "Kembali ke 3 × 10",
   "Cardio keeps starting as one block of time.": "Kardio tetap dimulai sebagai satu blok waktu.",

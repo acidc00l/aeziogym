@@ -4542,6 +4542,7 @@ export default {
   "Typed in by hand. Give it one test run at the turnstile.": "Įvesta ranka. Vieną kartą išbandykite prie turniketo.",
   "Use this code": "Naudoti šį kodą",
   "Rest’s over: {0}": "Poilsis baigėsi: {0}",
+  "Rest’s over": "Poilsis baigėsi",
   "{0} s": "{0} s",
   "Back to 3 × 10": "Grąžinti 3 × 10",
   "Cardio keeps starting as one block of time.": "Kardio ir toliau prasideda vienu laiko bloku.",

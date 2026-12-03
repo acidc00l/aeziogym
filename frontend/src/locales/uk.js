@@ -4542,6 +4542,7 @@ export default {
   "Typed in by hand. Give it one test run at the turnstile.": "Введено вручну. Перевірте раз на турнікеті.",
   "Use this code": "Використати цей код",
   "Rest’s over: {0}": "Відпочинок скінчився: {0}",
+  "Rest’s over": "Відпочинок скінчився",
   "{0} s": "{0} с",
   "Back to 3 × 10": "Повернути 3 × 10",
   "Cardio keeps starting as one block of time.": "Кардіо й далі починається одним відрізком часу.",

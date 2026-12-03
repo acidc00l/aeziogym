@@ -215,3 +215,14 @@ Ahora decide un solo parser (WHATWG) y web-push recibe su `href` canónico; el h
 alta se resuelve el nombre y se rechaza si apunta a una red interna; al enviar se vuelve a juzgar y el `lookup` del agente comprueba la misma dirección a
 la que conecta el socket (sin segunda resolución, así que no hay ventana de DNS rebinding). `PUSH_ALLOWED_HOSTS` (opcional, sin definir por defecto)
 limita los nombres a los servicios push esperados. Cambia la API (imagen :153); la app no cambia.
+
+Un solo aviso de fin de descanso (fase262, AezioGym 1.4.5-aezio.10): en la web llegaban siempre dos al acabar el descanso, el push del servidor
+(`api/server.js`, `scheduleRestTimer`, con el ejercicio y la serie siguiente) y la notificación local de la página (`maybeRestNotification` en
+`frontend/src/store/useUI.js`, que solo decía que se acabó el descanso y que además cancelaba el push cuando el push ya había salido). Ahora el
+push es el aviso cuando está reservado y la página está oculta (la página ni lo cancela ni publica el suyo); la página solo publica el suyo si no hay
+push reservado (la reserva falló o es un invitado), con el mismo texto (título corto «Se acabó el descanso» y la serie siguiente de cuerpo); con la
+página visible no hay notificación y se cancela el push. La app manda ahora también el título (clave nueva `Rest’s over`, en los 25 idiomas) para que
+el push no caiga al inglés en los idiomas que la API no trae. En la API, un descanso se envía a una sola fila por dispositivo: se ignoran las filas
+sin id si hay filas con el id del dispositivo, y entre varias con el mismo id solo suena la más reciente. «from opengym» lo pone el sistema con el
+nombre que la web tenía al instalarla en la pantalla de inicio (el manifest ya dice AezioGym desde la marca): hay que borrar el icono y volver a
+añadirlo. Cambian la web (:154) y la API (:154).

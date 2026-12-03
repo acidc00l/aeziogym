@@ -4548,6 +4548,7 @@ export default {
   "Typed in by hand. Give it one test run at the turnstile.": "Kézzel beírva. Próbáld ki egyszer a forgóvillánál.",
   "Use this code": "Ezt a kódot használom",
   "Rest’s over: {0}": "Vége a pihenőnek: {0}",
+  "Rest’s over": "Vége a pihenőnek",
   "{0} s": "{0} mp",
   "Back to 3 × 10": "Vissza 3 × 10-re",
   "Cardio keeps starting as one block of time.": "A kardió továbbra is egyetlen időblokkal indul.",

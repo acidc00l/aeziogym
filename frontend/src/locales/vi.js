@@ -4511,6 +4511,7 @@ export default {
   "Typed in by hand. Give it one test run at the turnstile.": "Gõ tay. Thử một lần ở cửa quay nhé.",
   "Use this code": "Dùng mã này",
   "Rest’s over: {0}": "Hết giờ nghỉ: {0}",
+  "Rest’s over": "Hết giờ nghỉ",
   "{0} s": "{0} giây",
   "Back to 3 × 10": "Về lại 3 × 10",
   "Cardio keeps starting as one block of time.": "Cardio vẫn bắt đầu bằng một khối thời gian.",
