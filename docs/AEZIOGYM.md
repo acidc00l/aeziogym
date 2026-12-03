@@ -207,3 +207,11 @@ docker compose -f docker-compose.yml -f docker-compose.aezio.yml up -d --build
 Imágenes locales, web solo en `127.0.0.1:${WEB_PORT:-8080}`, red externa `red_proxy_npm`, sin servicio
 que descargue medios. Los secretos y `ORIGIN`/`RP_ID` van en el archivo de entorno del api, que no se
 versiona.
+
+Seguridad de las notificaciones push (fase260, AezioGym 1.4.5-aezio.9): arreglado el SSRF a ciegas de la auditoría del 27/11. La API comprobaba el
+endpoint de la suscripción con `new URL` y web-push conectaba según `url.parse`, que no coinciden con hosts como `https://10.0.0.5;.evil.example/x`.
+Ahora decide un solo parser (WHATWG) y web-push recibe su `href` canónico; el host solo admite letras, dígitos, guiones y puntos, el puerto debe ser el
+443, solo https y sin credenciales, no se siguen redirecciones, un literal IP privado o raro (decimal, octal, hex, IPv4 mapeada) se rechaza, y al dar de
+alta se resuelve el nombre y se rechaza si apunta a una red interna; al enviar se vuelve a juzgar y el `lookup` del agente comprueba la misma dirección a
+la que conecta el socket (sin segunda resolución, así que no hay ventana de DNS rebinding). `PUSH_ALLOWED_HOSTS` (opcional, sin definir por defecto)
+limita los nombres a los servicios push esperados. Cambia la API (imagen :153); la app no cambia.

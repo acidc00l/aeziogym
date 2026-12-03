@@ -40,7 +40,7 @@ import { retentionDays, expiresAt, hasExpired, expireMedia } from './media-expir
 import { effectiveRoutineId } from './queue.js';
 import { stampPut, highestStamp } from './sync-stamps.js';
 import { atomicWrite as durableWrite } from './durable.js';
-import { ipv6Groups, guardedLookup, pushEndpointError, MAX_PUSH_ENDPOINT, outboundLookup } from './net-guard.js';
+import { ipv6Groups, guardedLookup, pushEndpointError, pushEndpointHref, pushEndpointResolveError, MAX_PUSH_ENDPOINT, outboundLookup } from './net-guard.js';
 import { createIntegrations } from './integrations/index.js';
 import { integrationRoutes } from './integrations/routes.js';
 import { buildIcs } from './integrations/calendar.js';
@@ -433,7 +433,11 @@ async function sendPush(userId, payload, deviceId) {
       // rather than risking it being dropped for the sake of shaving off latency that TTL doesn't
       // actually control anyway.
       try {
-        await webpush.sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, body,
+        // web-push re-reads the endpoint with url.parse, not with the WHATWG parser that judged it
+        // (the 10.0.0.5;.evil.example differential, fase260): it is handed the canonical href of
+        // the parser that judged it, whose host can only be letters, digits, hyphens and dots.
+        // No redirects: https.request does not follow them and web-push takes any non-2xx as a failure.
+        await webpush.sendNotification({ endpoint: pushEndpointHref(sub.endpoint), keys: sub.keys }, body,
           { urgency: 'high', timeout: PUSH_TIMEOUT_MS, agent: PUSH_AGENT });
       } catch (e) {
         console.error('push send failed', userId, e.statusCode, e.body || e.message);
@@ -3470,7 +3474,10 @@ const routes = {
     const body = await readBody(req);
     const sub = body.subscription;
     if (!sub?.endpoint || !sub?.keys?.p256dh || !sub?.keys?.auth) return json(res, 400, { error: 'invalid subscription' });
-    const bad = pushEndpointError(sub.endpoint) || pushKeyError(sub.keys.p256dh) || pushKeyError(sub.keys.auth);
+    // The endpoint is judged by one parser and where its name points is looked at now (fase260);
+    // sendPush judges it again and PUSH_AGENT's lookup has the last word at connect time.
+    const bad = pushEndpointError(sub.endpoint) || pushKeyError(sub.keys.p256dh) || pushKeyError(sub.keys.auth)
+      || await pushEndpointResolveError(sub.endpoint);
     if (bad) return json(res, 400, { error: bad });
     // Only the two keys the push protocol needs are kept: `sub` is caller-supplied and would
     // otherwise put arbitrary fields into db.json, which every admin route reads back out.

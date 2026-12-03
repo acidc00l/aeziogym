@@ -116,9 +116,9 @@ test('a re-send without a usable device id keeps the id the row has', async t =>
 });
 
 test('a rest started on a device whose row has no id rings that row, never another device\'s (#348)', async t => {
-  // Same method as the rest-timer test below: every send to localhost fails and is logged.
-  const phone = { userId: 'u_test_1', endpoint: 'https://localhost/phone', keys, created: new Date().toISOString() };
-  const desk = { userId: 'u_test_1', endpoint: 'https://localhost/desk', keys, deviceId: 'dev_desk0000', created: new Date().toISOString() };
+  // Same method as the rest-timer test below: every send to an unresolvable name (.invalid) fails and is logged.
+  const phone = { userId: 'u_test_1', endpoint: 'https://push.invalid/phone', keys, created: new Date().toISOString() };
+  const desk = { userId: 'u_test_1', endpoint: 'https://push.invalid/desk', keys, deviceId: 'dev_desk0000', created: new Date().toISOString() };
   const h = await startServer(t, [phone, desk]);
   const sent = () => (h.log.match(/push send failed u_test_1/g) || []).length;
 

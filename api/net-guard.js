@@ -96,24 +96,91 @@ export function guardedLookup(hostname, options, cb) {
   });
 }
 
-// Cheap pre-check so a bad endpoint is refused at subscribe time with a useful message, rather
-// than silently never delivering. For a hostname PUSH_AGENT is what actually enforces the address
-// rule; for a literal address this is the check, which is why sendPush runs it again.
-// The size limit belongs to the same check (GHSA-g65f-rj2m-6wj9, see MAX_PUSH_* in server.js).
+/* Push endpoint check (fase260, SSRF a ciegas del informe de auditoría 27/11).
+   The bug it closes: this check judged the endpoint with WHATWG `new URL`, but web-push opens the
+   connection from `url.parse` (legacy). The two read `https://10.0.0.5;.evil.example/x`
+   differently: WHATWG sees the host `10.0.0.5;.evil.example` (not a literal, so nobody judged
+   it), url.parse sees `10.0.0.5` and connects to it without ever asking the Agent's lookup.
+   The fix is to leave the two parsers nothing to disagree about:
+     - one parser (WHATWG) decides, and what web-push receives is that parser's own canonical
+       `href` (pushEndpointHref), never the text the client sent;
+     - a hostname may only carry letters, digits, hyphens and dots (IDNs arrive as `xn--`), so no
+       character exists that url.parse treats as a delimiter and WHATWG does not (`;`, `\`, `%`,
+       spaces, `@`, tabs...). An IP literal is judged by isPrivateAddr in every spelling;
+     - https only, no credentials, default port (443) only, so a push endpoint can never be a
+       probe for another service on an internal host.
+   Optional PUSH_ALLOWED_HOSTS (comma list, `*.suffix` allowed) narrows hostnames to the push
+   services the operator expects, e.g. fcm.googleapis.com, updates.push.services.mozilla.com,
+   *.notify.windows.com, web.push.apple.com, *.push.apple.com. It is not on by default: openGym is
+   self-hosted and also meets UnifiedPush/ntfy distributors and browser vendors' own services, and
+   a fixed list would break them; the address check above holds without it. */
 export const MAX_PUSH_ENDPOINT = 2048;
-export function pushEndpointError(raw) {
-  if (typeof raw !== 'string' || raw.length > MAX_PUSH_ENDPOINT) return 'endpoint is too long';
+const HOSTNAME_RE = /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/;
+
+export function parsePushHosts(raw) {
+  return String(raw || '').toLowerCase().split(/[\s,]+/).filter(h => /^(\*\.)?[a-z0-9.-]+$/.test(h));
+}
+const PUSH_ALLOWED_HOSTS = parsePushHosts(process.env.PUSH_ALLOWED_HOSTS);
+
+/** Whether `host` matches the list: exact, or `*.suffix` for any subdomain of suffix. An empty list allows all. */
+export function pushHostAllowed(host, list = PUSH_ALLOWED_HOSTS) {
+  if (!list.length) return true;
+  return list.some(p => p.startsWith('*.') ? host.endsWith(p.slice(1)) && host.length > p.length - 1 : host === p);
+}
+
+function parsePushUrl(raw) {
+  if (typeof raw !== 'string' || raw.length > MAX_PUSH_ENDPOINT) return { error: 'endpoint is too long' };
   let u;
-  try { u = new URL(String(raw || '')); } catch { return 'endpoint is not a valid URL'; }
-  if (u.protocol !== 'https:') return 'endpoint must be an https:// URL';
-  if (u.username || u.password) return 'endpoint must not carry credentials';
-  // A literal address is judged right here — and only here: Node hands a literal straight to
-  // connect() without consulting the Agent's lookup. Hostnames are left to PUSH_AGENT, which is
-  // the check that has to hold against rebinding.
+  try { u = new URL(raw); } catch { return { error: 'endpoint is not a valid URL' }; }
+  if (u.protocol !== 'https:') return { error: 'endpoint must be an https:// URL' };
+  if (u.username || u.password) return { error: 'endpoint must not carry credentials' };
+  // A literal address is judged first, and only here: Node hands a literal straight to connect()
+  // without consulting the Agent's lookup. WHATWG has already folded decimal, octal and hex
+  // IPv4 (`2130706433`, `0177.1`, `0x7f.1`) into dotted form, and IPv6 into its canonical text.
   const host = u.hostname.replace(/^\[|\]$/g, '');
-  if (/^[0-9.]+$/.test(host) || host.includes(':')) {
-    if (isPrivateAddr(host)) return 'endpoint must not point at a private address';
+  const literal = host.includes(':') || /^[0-9.]+$/.test(host);
+  if (literal) {
+    if (!net.isIP(host)) return { error: 'endpoint is not a valid URL' };
+    if (isPrivateAddr(host)) return { error: 'endpoint must not point at a private address' };
+  } else {
+    if (!HOSTNAME_RE.test(host)) return { error: 'endpoint host is not valid' };
+    if (!pushHostAllowed(host)) return { error: 'endpoint host is not an allowed push service' };
   }
+  if (u.port !== '') return { error: 'endpoint must use the default https port' };
+  return { url: u, host, literal };
+}
+
+// Cheap pre-check so a bad endpoint is refused at subscribe time with a useful message, rather
+// than silently never delivering. For a hostname PUSH_AGENT's lookup is what enforces the address
+// rule at connect time; for a literal address this is the check, which is why sendPush runs it
+// again. The size limit belongs to the same check (GHSA-g65f-rj2m-6wj9, see MAX_PUSH_* in server.js).
+export function pushEndpointError(raw) {
+  return parsePushUrl(raw).error || null;
+}
+
+/** The endpoint exactly as WHATWG reads it: what web-push must be handed, so the parser that was
+ *  judged is the one that connects. null when the endpoint is refused. */
+export function pushEndpointHref(raw) {
+  const r = parsePushUrl(raw);
+  return r.url ? r.url.href : null;
+}
+
+/** Subscribe-time look at where a hostname points: refuses one that resolves to a private
+ *  address, so the person gets the error now instead of a push that never arrives. Advisory only:
+ *  the binding check is guardedLookup at connect time, which judges the very answer the socket
+ *  then uses (no second resolution, so no rebinding window). An unresolvable or slow name is not
+ *  refused here, because a DNS blip must not lose a subscription; the send path decides then. */
+export async function pushEndpointResolveError(raw, { lookup = dns.promises.lookup, timeoutMs = 2000 } = {}) {
+  const r = parsePushUrl(raw);
+  if (r.error) return r.error;
+  if (r.literal) return null;
+  let list;
+  try {
+    let timer;
+    const slow = new Promise(res => { timer = setTimeout(() => res(null), timeoutMs); timer.unref?.(); });
+    list = await Promise.race([lookup(r.host, { all: true }), slow]).finally(() => clearTimeout(timer));
+  } catch { return null; }
+  if (Array.isArray(list) && list.some(a => isPrivateAddr(a.address))) return 'endpoint must not point at a private address';
   return null;
 }
 

@@ -188,7 +188,14 @@ Read this before hosting openGym for anyone other than yourself.
   so there is no rebinding window, and for literal IP addresses (which never go through that
   lookup) by the same address check at subscribe time and again before every send, applied to
   every textual form of the address (`isPrivateAddr`, `guardedLookup` and `pushEndpointError` in
-  `api/server.js`). Sends have a 10 s timeout
+  `api/net-guard.js`). One parser judges the endpoint (WHATWG `URL`) and web-push is handed that
+  parser's canonical `href`, because web-push reads it again with the legacy `url.parse` and the two
+  disagree on hosts such as `https://10.0.0.5;.evil.example/x`; a hostname may only carry letters,
+  digits, hyphens and dots, the port must be the default 443, there are no redirects, the name is
+  resolved at subscribe time and refused if it points inside, and the connect-time lookup judges
+  the very address the socket then uses. `PUSH_ALLOWED_HOSTS` (optional, e.g.
+  `fcm.googleapis.com,updates.push.services.mozilla.com,*.notify.windows.com,web.push.apple.com,*.push.apple.com`)
+  narrows hostnames to the push services you expect. Sends have a 10 s timeout
   (a stalling endpoint used to hang the request handler indefinitely), run at most 6 at a time
   per notification,
   and each account is capped at 20 subscriptions, so one small request cannot become an unbounded

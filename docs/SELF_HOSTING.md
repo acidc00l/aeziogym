@@ -1030,6 +1030,16 @@ Push services like a contact address for whoever runs the server, in case they e
 you about your pushes. openGym sends your `ORIGIN` by default; set `VAPID_SUBJECT=mailto:you@example.com`
 in `.env` if you would rather they had an inbox.
 
+### Which push services may be used (`PUSH_ALLOWED_HOSTS`)
+
+Optional. A push endpoint must be `https://`, on the default port, with a plain hostname (letters, digits, hyphens, dots), and
+its name must not resolve to a private address. By default any such host is accepted, since self-hosters also use UnifiedPush/ntfy
+distributors and browser vendors' own services. To accept only the services you expect, list them in your `.env` (`*.` matches any subdomain):
+
+```
+PUSH_ALLOWED_HOSTS=fcm.googleapis.com,updates.push.services.mozilla.com,*.notify.windows.com,web.push.apple.com,*.push.apple.com
+```
+
 ### Push endpoints on private addresses (`ALLOWED_PRIVATE_IPS`)
 
 The api container resolves push service domains to the IPs. Private IPs are banned by default.
