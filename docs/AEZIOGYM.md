@@ -99,6 +99,18 @@ recibido sustituye al contador antiguo `warmupSets`, y un `restSec` recibido qui
 intensificador solo en series con repeticiones; en cardio solo `restSec` y `note`. En rutinas con `coach_weight`, la pirámide sin peso por
 serie usa el peso del plan y las bandas no suben solas. La app :151 ignora todo esto.
 
+Más opciones del ejercicio (fase252, AezioGym 1.4.5-aezio.8): cada ejercicio de un `bundle` y cada cambio de un `patch` pueden llevar además
+`lastToFailure` (`true`; no en cardio), `backoff` (`true`; solo series con repeticiones, sin pirámide, y se ignora si el intensificador
+del entrenador es `restpause`), `inc` (número en kg, mayor que 0 y hasta 50: el paso del back-off; solo series con repeticiones; la app
+lo pasa a lb como el peso del plan, `convertStep`, y con `coach_weight` no mueve el peso, solo marca la bajada del back-off) y `subs` (de 0 a 5
+ids del catálogo, únicos y sin el propio ejercicio; lo inválido se descarta sin romper el plan). `subCfg` no lo manda el entrenador.
+Propiedad de las claves: la app guarda en cada rutina `src.coachKeys` = `{idEjercicio: [claves que mandó el entrenador]}`; en un reenvío
+o un `patch` solo se quita una clave si estaba ahí y ya no llega, y lo que el cliente puso por su cuenta (sus sustitutos, su «último al
+fallo»…) se conserva. Las claves del entrenador mandan sobre el valor del cliente al llegar. Una rutina aplicada antes de la :153 (sin
+`coachKeys`) quita al primer reenvío las claves de la fase239 que no lleguen, como hasta ahora, y no toca las cuatro nuevas. En un
+`patch`, las opciones que no llegan se quitan como en la fase239, pero solo las que el entrenador había mandado para ese ejercicio.
+La app :152 ignora las cuatro claves nuevas; no cambia la API (no valida los ejercicios de `plan` ni de `patch`).
+
 `measure` (revisión de la Bitácora, un solo elemento para todo el historial): `{"kind":"measure","entries":[{"d":"AAAA-MM-DD", ...}]}`
 con 1 a 400 entradas. Claves permitidas de cada entrada (cualquier otra, o un valor fuera de rango, es 400 `bad item`
 para todo el elemento): `weight` (kg, 1–400), `neck`, `shoulders`, `chest`, `waist` (cintura; `abdomen` se sigue aceptando), `abdomen`, `hips`,

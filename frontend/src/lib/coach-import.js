@@ -4,7 +4,7 @@
 // solo llevan además `src` ({ plan, sig }) para saber de qué plan vienen y si el cliente las ha cambiado.
 // Contrato con la web: docs/AEZIOGYM.md, «Contrato Aezio ↔ AezioGym».
 import { parsePlan } from './plan-share.js'
-import { isCardio, beatsWeight } from './exercises.js'
+import { isCardio, beatsWeight, EXIDX, isCustomEx, canonicalExId } from './exercises.js'
 import { POLICIES_FOR } from './progression.js'
 import { bestWeightForEntry, NOTE_MAX } from './history.js'
 import { normalizeTempo } from './tempo.js'
@@ -16,7 +16,8 @@ import { DEFAULT_GLYPH } from './glyphs.js'
 import { t } from './i18n.js'
 import { REST, stopPass, saveRotation, chooseFixedWeek } from './rotation.js'
 import { addWeighIn, removeWeighIn, readingsOf, dailyModeOf } from './weigh-ins.js'
-import { convertBodyWeight } from './units.js'
+import { convertBodyWeight, convertStep } from './units.js'
+import { cleanBackups, cleanBackupConfigs } from './routine-backups.js'
 import { normalizeMeasurementEntry, emptyMeasurement, MEASUREMENT_KEYS, DEFAULT_MEASUREMENT_KEYS } from './measurements.js'
 
 const signature = ex => JSON.stringify(ex || [])
@@ -25,7 +26,16 @@ const signature = ex => JSON.stringify(ex || [])
 // solo estas claves; lo demás (descanso, incremento, superserie…) es del cliente y se queda.
 // Fase 239: descanso, tempo, intensificador, calentamiento y nota también son del entrenador. Si en un reenvío
 // no llegan, se quitan. `warmupSets` (el contador antiguo) solo se quita cuando llega un calentamiento (applyCoachConfig).
-const COACH_KEYS = ['sets', 'reps', 'sec', 'min', 'mode', 'weight', 'repsMin', 'prog', 'setsMax', 'restSec', 'tempo', 'intensifier', 'warmup', 'warmupRows', 'note']
+// Fase 252: «último al fallo», back-off (con su paso `inc`) y sustitutos (`subs`) también los puede mandar el entrenador. Estas
+// cuatro claves, y las de la fase 239, solo se quitan si el entrenador las había mandado antes (src.coachKeys); lo que el
+// cliente puso por su cuenta se conserva. `subCfg` nunca lo manda el entrenador: es del cliente.
+const COACH_CORE_KEYS = ['sets', 'reps', 'sec', 'min', 'mode', 'weight', 'repsMin', 'prog', 'setsMax']
+// Fase 239: en rutinas aplicadas antes de guardar src.coachKeys se siguen quitando si no llegan.
+const COACH_OPTION_KEYS_V239 = ['restSec', 'tempo', 'intensifier', 'warmup', 'warmupRows', 'note']
+const COACH_OPTION_KEYS_V252 = ['lastToFailure', 'backoff', 'inc', 'subs']
+const COACH_OPTION_KEYS = [...COACH_OPTION_KEYS_V239, ...COACH_OPTION_KEYS_V252]
+const COACH_KEYS = [...COACH_CORE_KEYS, ...COACH_OPTION_KEYS]
+const INC_MAX = 50
 const COACH_NOTE_MAX = Math.min(280, NOTE_MAX)
 
 const clampInt = (v, lo, hi) => {
@@ -38,13 +48,17 @@ const clampInt = (v, lo, hi) => {
  * Todo lo inválido se ignora. `reps` es el objetivo de repeticiones ya resuelto (para los valores por defecto
  * del rest-pause y del cluster, como al elegirlos en la hoja). `kind`: 'reps' | 'time' | 'cardio'.
  */
-function coachOptions(o, kind, reps) {
+function coachOptions(o, kind, reps, own = {}) {
   const out = {}
   if (!o || typeof o !== 'object') return out
   const rest = clampInt(o.restSec, 5, 600)
   if (rest) out.restSec = rest
   if (typeof o.note === 'string' && o.note.trim()) out.note = o.note.trim().slice(0, COACH_NOTE_MAX)
+  // Sustitutos (fase 252): los mismos filtros que al importar un plan (solo del catálogo, únicos, sin el propio ejercicio, hasta 5).
+  const subs = cleanSubs(o.subs, own.id)
+  if (subs.length) out.subs = subs
   if (kind === 'cardio') return out
+  if (o.lastToFailure === true) out.lastToFailure = true
   const w = o.warmup
   if (w && typeof w === 'object' && !Array.isArray(w)) {
     if (w.mode === 'none' || w.mode === 'auto') out.warmup = w.mode
@@ -69,7 +83,20 @@ function coachOptions(o, kind, reps) {
       out.intensifier = { type: 'cluster', size: clampInt(x.size, 1, 50) || Math.min(3, Math.max(1, Math.round((reps || 9) / 3))), restSec: secs || 20 }
     }
   }
+  // Back-off (fase 252): solo series con repeticiones; con rest-pause del entrenador no tiene sentido (lib/backoff.js).
+  // `inc` llega en kg (0-50) y `own.inc` es ese mismo valor ya pasado a la unidad de la app.
+  if (kind === 'reps' && o.backoff === true && out.intensifier?.type !== 'restpause') out.backoff = true
+  if (kind === 'reps' && typeof o.inc === 'number' && Number.isFinite(o.inc) && o.inc > 0 && o.inc <= INC_MAX) {
+    const inc = Number(own.inc)
+    if (inc > 0) out.inc = inc
+  }
   return out
+}
+
+/** Sustitutos como los valida plan-share.js al importar: solo ids del catálogo (no propios del cliente). */
+function cleanSubs(list, selfId) {
+  if (!Array.isArray(list)) return []
+  return cleanBackups(list.map(x => (typeof x === 'string' ? canonicalExId(x) : x)), selfId, id => !!EXIDX[id] && !isCustomEx(EXIDX[id]))
 }
 
 // Una progresión que mande Aezio solo vale si la app la ofrece para ese modo.
@@ -78,11 +105,11 @@ const validProg = (p, mode) => (typeof p === 'string' && (POLICIES_FOR[mode] || 
 function toConfig(e) {
   const sets = Math.max(1, Math.min(20, Math.round(Number(e.sets)) || 3))
   const raw = e.coach
-  if (isCardio(e.id)) return { id: e.id, sets, min: e.sec > 0 ? Math.max(1, Math.round(e.sec / 60)) : 20, ...coachOptions(raw, 'cardio') }
+  if (isCardio(e.id)) return { id: e.id, sets, min: e.sec > 0 ? Math.max(1, Math.round(e.sec / 60)) : 20, ...coachOptions(raw, 'cardio', 0, e) }
   const weight = Number(e.weight) > 0 ? { weight: Number(e.weight) } : {}
   if (e.mode === 'time') {
     const prog = validProg(e.prog, 'time')
-    return { id: e.id, sets, mode: 'time', sec: Math.max(1, Math.round(Number(e.sec)) || 45), ...weight, ...(prog ? { prog } : {}), ...coachOptions(raw, 'time') }
+    return { id: e.id, sets, mode: 'time', sec: Math.max(1, Math.round(Number(e.sec)) || 45), ...weight, ...(prog ? { prog } : {}), ...coachOptions(raw, 'time', 0, e) }
   }
   // Con rango («8-10»), la doble va de repsMin a repsMax: reps es el tope, como en el editor.
   const min = Math.round(Number(e.repsMin))
@@ -98,18 +125,31 @@ function toConfig(e) {
     ...weight,
     ...(prog ? { prog } : {}),
     ...(setsMax >= sets && setsMax <= 20 ? { setsMax } : {}),
-    ...coachOptions(raw, 'reps', reps)
+    ...coachOptions(raw, 'reps', reps, e)
   }
 }
 
 // Pone en `ex` la configuración del entrenador sin tocar el resto de claves del ejercicio.
-function applyCoachConfig(ex, next) {
-  for (const key of COACH_KEYS) delete ex[key]
+// `before`: las claves que el entrenador mandó la vez anterior para este ejercicio (src.coachKeys), o null si la rutina se
+// aplicó antes de la fase 252 y no las guardó: entonces se quitan las de la fase 239 y las cuatro nuevas no se tocan.
+// Las claves base (series, repeticiones, peso…) se sustituyen siempre. Una opción solo se quita si era del entrenador y
+// ahora no llega; si el cliente la puso por su cuenta, se queda. Devuelve las claves que ahora son del entrenador.
+function applyCoachConfig(ex, next, before = null) {
+  const owned = Array.isArray(before) ? before : COACH_OPTION_KEYS_V239
+  for (const key of COACH_CORE_KEYS) delete ex[key]
+  for (const key of COACH_OPTION_KEYS) if (owned.includes(key)) delete ex[key]
   // Un calentamiento del entrenador sustituye al contador antiguo de series de calentamiento.
   if (next.warmup) delete ex.warmupSets
   // El descanso del entrenador sustituye a «sin temporizador» del cliente.
   if (next.restSec) delete ex.restOff
-  return Object.assign(ex, next)
+  Object.assign(ex, next)
+  // El `subCfg` es del cliente, pero solo vale para los sustitutos que siguen en la lista.
+  if (ex.subCfg !== undefined && ('subs' in next || owned.includes('subs'))) {
+    const cfg = cleanBackupConfigs(ex.subCfg, ex.subs || [])
+    if (Object.keys(cfg).length) ex.subCfg = cfg
+    else delete ex.subCfg
+  }
+  return Object.keys(next).filter(k => COACH_KEYS.includes(k))
 }
 
 const MAX_SEQUENCE = 28
@@ -170,7 +210,7 @@ export function parseCoachPlan(raw, unit = 'kg') {
   const planId = Number(raw && raw.plan_id)
   if (!Number.isInteger(planId) || planId < 1) throw new Error(t('this isn’t an AezioGym plan file'))
   // parsePlan limpia a su manera el calentamiento, el intensificador y el descanso: el original va aparte (`coach`).
-  const stash = e => (e && typeof e === 'object' ? { ...e, coach: { restSec: e.restSec, tempo: e.tempo, intensifier: e.intensifier, warmup: e.warmup, note: e.note } } : e)
+  const stash = e => (e && typeof e === 'object' ? { ...e, coach: { restSec: e.restSec, tempo: e.tempo, intensifier: e.intensifier, warmup: e.warmup, note: e.note, lastToFailure: e.lastToFailure, backoff: e.backoff, inc: e.inc, subs: e.subs } } : e)
   const withRaw = { ...raw, unit: 'kg', routines: Array.isArray(raw.routines) ? raw.routines.map(r => (r && Array.isArray(r.ex) ? { ...r, ex: r.ex.map(stash) } : r)) : raw.routines }
   const bundle = parsePlan(withRaw, unit)
   const routines = bundle.routines
@@ -253,10 +293,16 @@ export function applyCoachPlan(s, plan) {
     const current = s.routines.find(x => x.id === r.id)
     // Un ejercicio que ya estaba conserva su configuración propia; solo cambia lo que manda el entrenador.
     const before = current ? [...current.ex] : []
+    const prevKeys = current?.src?.coachKeys
+    const coachKeys = {}
     const ex = r.ex.map(e => {
       const i = before.findIndex(x => x.id === e.id)
       const mine = i >= 0 ? before.splice(i, 1)[0] : null
-      return mine ? applyCoachConfig({ ...mine }, e) : { ...e }
+      const out = mine ? { ...mine } : { ...e }
+      // Sin src.coachKeys (rutina de antes de la fase 252) → null: comportamiento de la fase 239.
+      const sent = mine ? applyCoachConfig(out, e, prevKeys ? prevKeys[e.id] || [] : null) : Object.keys(e).filter(k => COACH_KEYS.includes(k))
+      coachKeys[e.id] = sent
+      return out
     })
     // Tipo de rutina (fase238). Con `type`, manda el entrenador: todos los ejercicios en un grupo con el reloj,
     // también si el cliente había hecho sus propias superseries en esa rutina. Sin `type`, los grupos del cliente
@@ -271,7 +317,7 @@ export function applyCoachPlan(s, plan) {
       for (const e of ex) for (const k of GROUP_KEYS) delete e[k]
     }
     // El peso lo decide el entrenador: con `coachWeight` la app nunca lo cambia sola (progression.js)
-    const src = { plan: plan.planId, sig: signature(ex), ...(plan.coachWeight ? { coachWeight: true } : {}), ...(r.type ? { coachType: true } : {}) }
+    const src = { plan: plan.planId, sig: signature(ex), ...(plan.coachWeight ? { coachWeight: true } : {}), ...(r.type ? { coachType: true } : {}), coachKeys }
     if (current) {
       Object.assign(current, { name: r.name, ex, src })
       if (r.prog) current.prog = r.prog
@@ -309,8 +355,14 @@ export function applyCoachPatch(s, patch) {
     const ex = routine && routine.ex.find(e => e.id === change.id)
     if (!ex) continue
     const untouched = routine.src.sig === signature(routine.ex)
-    const next = toConfig({ id: ex.id, sets: change.sets, reps: change.reps, repsMin: change.repsMin, repsMax: change.repsMax, sec: change.sec, mode: change.mode, weight: change.weight, prog: change.prog, setsMax: change.setsMax, coach: change })
-    applyCoachConfig(ex, next)
+    // El paso del back-off llega en kg; en lb se pasa como el de un plan (convertStep), igual que parseCoachPlan.
+    const inc = typeof change.inc === 'number' ? convertStep(change.inc, 'kg', s.unit === 'lb' ? 'lb' : 'kg', 2) : undefined
+    const next = toConfig({ id: ex.id, sets: change.sets, reps: change.reps, repsMin: change.repsMin, repsMax: change.repsMax, sec: change.sec, mode: change.mode, weight: change.weight, prog: change.prog, setsMax: change.setsMax, inc, coach: change })
+    // Misma regla que el reenvío de un plan: solo se quita lo que el entrenador había mandado para este ejercicio.
+    // Una rutina de antes de la fase 252 no guarda coachKeys: se parte de lo que cada ejercicio tiene ahora de la fase 239.
+    const keys = routine.src.coachKeys || Object.fromEntries(routine.ex.map(x => [x.id, COACH_OPTION_KEYS_V239.filter(k => k in x)]))
+    const sent = applyCoachConfig(ex, next, keys[ex.id] || [])
+    routine.src.coachKeys = { ...keys, [ex.id]: sent }
     // Si la rutina seguía tal como la mandó el entrenador, sigue contando como «sin tocar por el cliente»
     if (untouched) routine.src.sig = signature(routine.ex)
     changed++
