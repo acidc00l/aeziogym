@@ -48,3 +48,30 @@ export const createCodeGuard = ({ now } = {}) => ({
   addr: createBackoff({ free: 10, baseMs: 60000, maxMs: H, forgetMs: 24 * H, ...(now ? { now } : {}) }),
   acct: createBackoff({ free: 10, baseMs: 60000, maxMs: H, forgetMs: 24 * H, ...(now ? { now } : {}) })
 });
+
+/* fase300b: presupuesto de TIEMPO de proceso por clave. Una petición grande cuesta lo que tarda,
+ * no una unidad: `check(key)` dice 0 si la clave aún puede, o los segundos que faltan para que la
+ * ventana (fija, desde el primer cobro) se libere; `charge(key, ms)` suma lo que gastó una
+ * petición ya terminada (nunca se corta una en curso: se cobra después). Sin estado en disco. */
+export function createTimeBudget({ maxMs = 5000, windowMs = 60000, maxKeys = 10000, now = Date.now } = {}) {
+  const map = new Map();
+  const live = k => { const e = map.get(k); return e && now() - e.start < windowMs ? e : null; };
+  return {
+    check(key) {
+      const e = live(String(key));
+      return e && e.spent >= maxMs ? Math.max(1, Math.ceil((e.start + windowMs - now()) / 1000)) : 0;
+    },
+    charge(key, ms) {
+      key = String(key);
+      if (!(ms > 0)) return;
+      let e = live(key);
+      if (!e) {
+        if (map.size >= maxKeys) { for (const [k, v] of map) if (now() - v.start >= windowMs) map.delete(k); if (map.size >= maxKeys) map.delete(map.keys().next().value); }
+        e = { start: now(), spent: 0 };
+        map.set(key, e);
+      }
+      e.spent += ms;
+    },
+    get size() { return map.size; }
+  };
+}

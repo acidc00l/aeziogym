@@ -57,7 +57,7 @@ import { createPermissions } from './permissions.js';
 import { createShareLog } from './share-log.js';
 import { createToken, findToken, touchToken, listTokens, revokeTokens, scopedState, mergeScoped, readCategories, ScopeError, TOKEN_CATEGORIES, TOKEN_DAYS, DEFAULT_DAYS, TOKEN_PREFIX } from './tokens.js';
 import * as oauth from './oauth.js';
-import { createBudgets, createCodeGuard } from './budgets.js';
+import { createBudgets, createCodeGuard, createTimeBudget } from './budgets.js';
 import { libraryConfig, publicLibraryConfig } from './library/config.js';
 import { createLibraryStore } from './library/store.js';
 import { libraryRoutes } from './library/routes.js';
@@ -227,6 +227,8 @@ const perms = createPermissions({
   flags: () => ({ trainers: TRAINERS, adminDataView: ADMIN_DATA_VIEW, sharing: LIBRARY.on })
 });
 const budgets = createBudgets();
+// fase300b: tiempo de proceso de PUT /api/data por perfil (5 s por minuto, ~8 % del hilo único).
+const putTime = createTimeBudget({ maxMs: 5000, windowMs: 60000 });
 const codeGuard = createCodeGuard();
 // 0600: db.json holds passkey credential material. It used to be covered by a blanket 0700 on
 // the whole directory; now that the directory stays traversable, the file carries its own mode.
@@ -3453,6 +3455,15 @@ const routes = {
     // (el guardado normal espera 1,5 s tras el último cambio; el cliente deja la copia pendiente y reintenta solo).
     const wait = budgets.take('data.put', user.id);
     if (wait) return json(res, 429, { error: 'slow down a little', code: 'rate-limited', retryAfter: wait }, { 'Retry-After': String(wait) });
+    // fase300b: lo que ya gastó este perfil en la ventana; si no queda, 429 como arriba.
+    const spent = putTime.check(user.id);
+    if (spent) return json(res, 429, { error: 'slow down a little', code: 'rate-limited', retryAfter: spent }, { 'Retry-After': String(spent) });
+    // El reloj arranca cuando llega el cuerpo entero (la espera de una subida lenta no es proceso):
+    // desde ahí, parse + stampPut + stringify + escritura hasta que la respuesta sale. Se cobra
+    // después; la petición en curso nunca se corta.
+    let t0 = null;
+    req.once('end', () => { t0 = performance.now(); });
+    res.once('finish', () => { if (t0 != null) putTime.charge(user.id, performance.now() - t0); });
     const body = await readBody(req);
     if (!body.state || typeof body.state !== 'object') return json(res, 400, { error: 'state required' });
     // An object with nothing of the profile in it empties the document with the counter left
