@@ -233,3 +233,12 @@ El ajuste de pauta del entrenador pasa el peso a libras (fase282, AezioGym 1.4.5
 solo si es un número mayor que 0, así que un ajuste y un plan con el mismo peso dan el mismo número; se guarda en la unidad del perfil aunque el
 ejercicio tenga unidad propia (#657), como hace el plan. Las demás rutas del entrenador (planes enteros, confirmación de entrenos, medidas) ya
 convertían o no llevan pesos de pauta. Cambia solo la web (:155); la API sigue en :154.
+
+La cookie antigua `gymsid` ya no vale para sesiones nuevas (fase284, AezioGym 1.4.5-aezio.12): la API la aceptaba además de `__Host-gymsid` para no cerrar la
+sesión a quien entró con la 1.2.4, pero un subdominio hermano de aezio.website con XSS podía fijar `gymsid=<sesión del atacante>; Domain=aezio.website` y un
+cliente sin `__Host-gymsid` quedaba dentro de la cuenta del atacante. Ahora `cookieToken` (`api/server.js`) solo da por buena la antigua si la sesión se emitió
+antes de 2026-11-27T00:00:00Z (`LEGACY_COOKIE_CUTOFF`; la emisión se deduce de `exp - SESSION_DAYS`, porque la cookie no guarda otra fecha y la 1.4.5 nunca renueva
+una cookie: escribe `__Host-gymsid` y caduca la antigua). Una antigua con sesión posterior se ignora como si no estuviera (un Bearer, si lo hay, sigue valiendo);
+la cookie nueva, el Bearer y el caso de dos valores distintos (nada) no cambian, y con origen http (`gymsid` es la cookie normal) no se aplica el corte. Desde
+2027-02-24 no queda ninguna sesión válida anterior al corte y la excepción se puede retirar. Si se cambia SESSION_DAYS a la baja, una sesión antigua podría
+parecer posterior y pedir entrar de nuevo. Prueba: `api/test/session-cookie-legacy.test.js`. Cambia solo la API (:156); la web se queda en :155. No migra datos ni cierra sesiones.

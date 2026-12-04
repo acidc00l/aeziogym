@@ -826,6 +826,24 @@ function cookieValues(req, name) {
   }
   return out;
 }
+// La cookie antigua `gymsid` solo se acepta para sesiones emitidas ANTES de este instante (fase284).
+// Se mantuvo para no cerrar la sesión a quien entró con la 1.2.4 antes de que la 1.4.5 llegara a
+// producción (26/11/2026); desde entonces toda sesión nueva se escribe en `__Host-gymsid`. Sin este
+// corte, un subdominio hermano con XSS podría fijar `gymsid=<sesión del atacante>; Domain=…` y un
+// cliente sin cookie `__Host-` quedaría dentro de la cuenta del atacante (fijación de sesión).
+// Las sesiones duran SESSION_DAYS (90 por defecto): desde 2027-02-24 no queda ninguna válida
+// anterior al corte y esta excepción puede retirarse. La emisión se deduce de exp - SESSION_DAYS,
+// porque la cookie no guarda otra fecha y la 1.4.5 nunca renueva una cookie: escribe una nueva
+// `__Host-` y caduca la antigua.
+const LEGACY_COOKIE_CUTOFF = Date.parse('2026-11-27T00:00:00Z');
+function legacyCookieAllowed(tok) {
+  const payload = verifySig(tok);
+  // Sin firma válida no hay sesión: se devuelve el valor tal cual y sessionUser lo rechazará.
+  if (!payload) return true;
+  const exp = +payload.split(':')[1];
+  if (!Number.isFinite(exp)) return true;
+  return exp - SESSION_DAYS * 86400000 < LEGACY_COOKIE_CUTOFF;
+}
 function cookieToken(req) {
   for (const name of (COOKIE === LEGACY_COOKIE ? [COOKIE] : [COOKIE, LEGACY_COOKIE])) {
     const vals = cookieValues(req, name);
@@ -834,6 +852,10 @@ function cookieToken(req) {
     // somebody else got to set one. There is no safe way to guess which is the real session, so
     // refuse both: a signed-out user signs back in, a shadowing attempt gets nothing.
     if (vals.some(v => v !== vals[0])) return null;
+    // La antigua solo vale si la sesión es anterior al corte; si no, se ignora como si no
+    // estuviera (y un Bearer, si lo hay, sigue valiendo). Con COOKIE === LEGACY_COOKIE (http en
+    // local) es la cookie normal y no se toca.
+    if (name === LEGACY_COOKIE && COOKIE !== LEGACY_COOKIE && !legacyCookieAllowed(vals[0])) continue;
     return vals[0];
   }
   return null;
