@@ -242,3 +242,5 @@ una cookie: escribe `__Host-gymsid` y caduca la antigua). Una antigua con sesió
 la cookie nueva, el Bearer y el caso de dos valores distintos (nada) no cambian, y con origen http (`gymsid` es la cookie normal) no se aplica el corte. Desde
 2027-02-24 no queda ninguna sesión válida anterior al corte y la excepción se puede retirar. Si se cambia SESSION_DAYS a la baja, una sesión antigua podría
 parecer posterior y pedir entrar de nuevo. Prueba: `api/test/session-cookie-legacy.test.js`. Cambia solo la API (:156); la web se queda en :155. No migra datos ni cierra sesiones.
+
+Pruebas del frontend al día (fase298): solo cambian ficheros de prueba, sin cambio de versión ni de código servido; las pruebas se alinean con la marca AezioGym, el check-in apagado por defecto, la ausencia del flujo de CI de iOS y la huella de pt-BR; queda una prueba en rojo (csp.test.js) por un hash de CSP desfasado en web/Dockerfile, pendiente de decisión.

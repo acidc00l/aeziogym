@@ -308,6 +308,11 @@ describe('the search lands on a row', () => {
   // past the search. A row that opens a page (a sub-page, or Zepp inside Watches) counts through
   // that page's own entry.
   for (const [name, setUp] of Object.entries(scenarios)) it(`${name}: every row on a page is in the search`, async () => {
+    // El calendario de Adviento (Ajustes → Temas) solo aparece del 1 al 24 de diciembre y no es un
+    // ajuste que buscar: se fija una fecha fuera de diciembre (solo Date, los temporizadores siguen reales).
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-06-15T12:00:00'))
+    try {
     setUp()
     const ctx = ctxNow()
     const missing = []
@@ -321,6 +326,7 @@ describe('the search lands on a row', () => {
       for (const title of titles()) if (!known.has(title) && !NOT_SEARCHABLE.has(`${page}: ${title}`)) missing.push(`${page}: ${title}`)
     }
     expect(missing).toEqual([])
+    } finally { vi.useRealTimers() }
   })
 
   // Settings → Look & Home → Text size (1.4.5): people ask for a bigger font in their own words.

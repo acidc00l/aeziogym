@@ -41,7 +41,7 @@ describe('Brazilian Portuguese locale', () => {
     // has to be taught is a number nobody reads. What the numbers stood for is asserted above.
     // If the hash fails, review the changed keys and wording before accepting a new one. From
     // frontend/: node scripts/pt-br-inheritance-fingerprint.mjs --list
-    expect(fingerprint, 'pt-PT inheritance changed; review the inherited pt-BR wording').toBe('5268d3a4b81d4296f467918e24899038aee7b81a024949535f9ecdbcd3d68202')
+    expect(fingerprint, 'pt-PT inheritance changed; review the inherited pt-BR wording').toBe('1764158d0032afafadbde465092c095066b8ee74fa448ce73eb61b66463fecef')
   })
 
   // pt-PT labelled Unpair 'Desfazer': Undo, in Portuguese (it is pt-BR's Undo), on the button that
@@ -54,7 +54,11 @@ describe('Brazilian Portuguese locale', () => {
     const text = Object.values(ptBR).join('\n')
     const europeanPortuguese = /(?:^|[^\p{L}])(?:ficheiro\p{L}*|telemóvel\p{L}*|ecrã\p{L}*|regist(?:o|am|ado|ada|ados|adas)|eliminad\p{L}*|definições|cronómetro|detetad\p{L}*|gémeos|abdómen|anca|coifa dos rotadores|escadora|completaste|acabaste|aguentas|definires|completares|aguenta|aguentaste|ficaste|viajares)(?=$|[^\p{L}])/iu
     expect(text).not.toMatch(europeanPortuguese)
-    expect(text).not.toMatch(/[«»]/u)
+    // Textos nuevos de AezioGym que pt y pt-BR aún no traducen (quedan en inglés, idénticos a su clave)
+    // y llevan «» a propósito: no son tipografía de pt-PT. Solo se exime a los que siguen sin traducir.
+    const sinTraducir = Object.entries(ptBR).filter(([key, value]) => key === value).map(([, value]) => value)
+    expect(sinTraducir.filter(v => /[«»]/u.test(v)).length).toBeLessThanOrEqual(2)
+    expect(Object.entries(ptBR).filter(([key, value]) => key !== value).map(([, value]) => value).join('\n')).not.toMatch(/[«»]/u)
     expect(ptBR.Save).toBe('Salvar')
     expect(ptBR.Settings).toBe('Configurações')
     expect(ptBR['Delete workout']).toBe('Excluir treino')

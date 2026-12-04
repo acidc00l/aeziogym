@@ -391,11 +391,11 @@ describe('iPhone: the rest tone never stops the music', () => {
     expect(core).not.toMatch(/import (UIKit|AVFoundation)/)
   })
 
-  it('the app project compiles the ledger in and CI tests it', () => {
+  // AezioGym es solo web/PWA y retiró el flujo de CI de iOS de openGym (.github/workflows/ios.yml,
+  // commit 107d9c384): ya no hay CI de iOS que comprobar, solo que el proyecto compila el ledger.
+  it('the app project compiles the ledger in', () => {
     const pbx = readFileSync(new URL('../../ios/App/App.xcodeproj/project.pbxproj', import.meta.url), 'utf8')
     expect(pbx).toMatch(/CueAudioLedger\.swift in Sources/)
-    const ci = readFileSync(new URL('../../../.github/workflows/ios.yml', import.meta.url), 'utf8')
-    expect(ci).toMatch(/working-directory: frontend\/ios\/App\/CueAudioCore/)
   })
 })
 

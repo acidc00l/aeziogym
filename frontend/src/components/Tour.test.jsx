@@ -124,7 +124,7 @@ describe('the first-run question', () => {
     expect(card()).toBe(null)
   })
   it('also asks how much app this profile wants (Settings → Modules): Everything until a tap, a tap applies it', async () => {
-    useStore.setState(st => ({ S: { ...st.S, modules: undefined } }))
+    useStore.setState(st => ({ S: { ...st.S, modules: undefined, checkIn: true } }))   // AezioGym trae el check-in apagado: encendido, «Todo» sigue siendo el punto de partida
     await act(async () => { openTour({ kind: 'offer' }) })
     await render()
     const radios = [...card().querySelectorAll('[role="radio"]')]

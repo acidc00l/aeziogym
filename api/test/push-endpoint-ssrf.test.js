@@ -118,7 +118,13 @@ test('al dar de alta se mira a dónde apunta el nombre (resolviendo) y se rechaz
   assert.match(await pushEndpointResolveError('https://push.example/x', { lookup: lk([{ address: '8.8.8.8', family: 4 }, { address: '10.0.0.5', family: 4 }]) }), /private address/);
   // un fallo o una espera larga de DNS no pierde la suscripción (manda el guardedLookup al conectar)
   assert.equal(await pushEndpointResolveError('https://push.example/x', { lookup: async () => { throw Object.assign(new Error('x'), { code: 'ENOTFOUND' }); } }), null);
-  assert.equal(await pushEndpointResolveError('https://push.example/x', { lookup: () => new Promise(() => {}), timeoutMs: 20 }), null);
+  // El temporizador de net-guard es unref (en el servidor otros manejadores mantienen vivo el bucle);
+  // aquí no hay otros, y sin este intervalo node:test cancela el fichero con «Promise resolution is
+  // still pending but the event loop has already resolved» y deja 3 pruebas sin ejecutar.
+  const mantener = setInterval(() => {}, 1000);
+  try {
+    assert.equal(await pushEndpointResolveError('https://push.example/x', { lookup: () => new Promise(() => {}), timeoutMs: 20 }), null);
+  } finally { clearInterval(mantener); }
   // y lo ya malo se rechaza sin resolver
   let called = false;
   assert.notEqual(await pushEndpointResolveError('https://10.0.0.5;.evil.example/x', { lookup: async () => { called = true; return []; } }), null);

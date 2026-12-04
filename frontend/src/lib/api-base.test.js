@@ -149,7 +149,7 @@ describe('what nginx forwards to the API', () => {
     for (const base of ['', '/gym']) {
       const conf = render(base)
       for (const prefix of ['/api/', '/api/media/']) {
-        const block = conf.match(new RegExp('location \\^~ ' + base + prefix + ' \\{([^}]*)\\}'))
+        const block = conf.match(new RegExp('location \\^~ ' + base + prefix + ' \\{((?:[^{}]|\\{[^{}]*\\})*)\\}'))
         expect(block).toBeTruthy()
         expect(block[1]).toMatch(new RegExp('\\bproxy_pass\\s+\\$api_upstream\\$' + conf.match(MAP)[1] + ';'))
       }

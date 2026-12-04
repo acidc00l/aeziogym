@@ -103,7 +103,8 @@ describe('Home: the streak card and check-in', () => {
     expect(calendarSheet).toHaveBeenCalledTimes(1)
   })
   it('check-in opens from its text, a real button', () => {
-    const host = mount()
+    // AezioGym trae el check-in apagado por defecto (checkIn: false en useStore): se enciende aquí.
+    const host = mount({ checkIn: true })
     const main = host.querySelector('.checkin-card .tap-main')
     expect(nameOf(main)).toBe('Check in')
     act(() => main.click())
