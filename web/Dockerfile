@@ -33,6 +33,11 @@ ENV VITE_CLIP_EXT=$VITE_CLIP_EXT
 ARG VITE_VISIBLE_URL=""
 ENV VITE_VISIBLE_URL=$VITE_VISIBLE_URL
 RUN APP_BUILD="$APP_BUILD" npm run build
+# AezioGym (fase299): la imagen no se construye si el hash del CSP de abajo no coincide con el
+# script inline de index.html (el 26/11 cambió ese script, el hash no, y el navegador lo bloqueaba
+# en producción sin que nada avisara). Es la misma prueba de la batería, src/lib/csp.test.js.
+COPY web/Dockerfile web/nginx.conf.template /app/web/
+RUN npx vitest run src/lib/csp.test.js
 
 FROM nginxinc/nginx-unprivileged:1-alpine
 # Same reason as in api/Dockerfile: alpine fixes land faster than the nginx image is rebuilt.
@@ -130,7 +135,7 @@ ENV MCP_PORT=3100
 # device talks to the provider the person chose, an Ollama on their LAN included, and the update
 # check asks GitHub. Behind a proxy that injects a script of its own (analytics), set this to a
 # policy that allows it, or to "frame-ancestors 'none'" for the old header.
-ENV CONTENT_SECURITY_POLICY="default-src 'self'; script-src 'self' 'sha256-G6hveK3W3qL6wotsg9mMbpCvPnzXurSHhi8Jb3TS2Vc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self' data:; connect-src 'self' https: http:; worker-src 'self'; manifest-src 'self'; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+ENV CONTENT_SECURITY_POLICY="default-src 'self'; script-src 'self' 'sha256-PVMcpFz/M9ys8InQJzWRUOPzRUct8MpiZAY2A4DoSJI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self' data:; connect-src 'self' https: http:; worker-src 'self'; manifest-src 'self'; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 
 # Probe the port nginx was actually told to listen on (NGINX_PORT is configurable, so a
 # hardcoded http://localhost/ breaks on any instance that changed it), and address it as

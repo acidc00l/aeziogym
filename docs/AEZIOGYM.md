@@ -244,3 +244,10 @@ la cookie nueva, el Bearer y el caso de dos valores distintos (nada) no cambian,
 parecer posterior y pedir entrar de nuevo. Prueba: `api/test/session-cookie-legacy.test.js`. Cambia solo la API (:156); la web se queda en :155. No migra datos ni cierra sesiones.
 
 Pruebas del frontend al día (fase298): solo cambian ficheros de prueba, sin cambio de versión ni de código servido; las pruebas se alinean con la marca AezioGym, el check-in apagado por defecto, la ausencia del flujo de CI de iOS y la huella de pt-BR; queda una prueba en rojo (csp.test.js) por un hash de CSP desfasado en web/Dockerfile, pendiente de decisión.
+
+El CSP de la web vuelve a dejar pasar el script de arranque (fase299, AezioGym 1.4.5-aezio.13): `ENV CONTENT_SECURITY_POLICY` de `web/Dockerfile` llevaba el hash del script inline de
+`frontend/index.html` de openGym (`G6hveK3W…`), pero ese script cambió con los errores de arranque bilingües (dcbbfcae5, 26/11), así que en las imágenes web compiladas desde entonces el navegador lo bloqueaba: el idioma y la
+dirección del primer pintado y el aviso «AezioGym no ha podido arrancar» con su botón de recargar no funcionaban (la app sí, porque vuelve a poner el idioma al cargar). Hash nuevo
+`sha256-PVMcpFz/M9ys8InQJzWRUOPzRUct8MpiZAY2A4DoSJI=`. Para que no vuelva a pasar, la etapa de compilación de la imagen web corre `src/lib/csp.test.js` y la imagen no se construye si
+el hash no coincide (probado con un hash falso). Si se cambia el script inline de index.html, recalcular el hash en web/Dockerfile. Cambia solo la web (:157, mismos archivos de la app que la :155);
+la API sigue en :156.
