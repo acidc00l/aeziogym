@@ -3449,6 +3449,10 @@ const routes = {
   'PUT /api/data': async (req, res) => {
     const user = readSession(req);
     if (!user) return json(res, 401, { error: 'not signed in' });
+    // fase300: un PUT lleva hasta 5 MB y se procesa en el hilo único; 30 por minuto y por perfil
+    // (el guardado normal espera 1,5 s tras el último cambio; el cliente deja la copia pendiente y reintenta solo).
+    const wait = budgets.take('data.put', user.id);
+    if (wait) return json(res, 429, { error: 'slow down a little', code: 'rate-limited', retryAfter: wait }, { 'Retry-After': String(wait) });
     const body = await readBody(req);
     if (!body.state || typeof body.state !== 'object') return json(res, 400, { error: 'state required' });
     // An object with nothing of the profile in it empties the document with the counter left

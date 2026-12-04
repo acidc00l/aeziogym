@@ -502,7 +502,7 @@ const NESTED = { routines: ['ex'], workouts: ['entries'], 'workouts.entries': ['
 const NOT_KEPT = new Set(['_rev', '_wid', '_wids', '_unstamped', '_prior', 'active', 'resetAt', 'resetIds', 'deleted', 'edited']);
 
 // `x` with every key of `old` it lacks and the writer cannot have dropped on purpose. Mutates `x`.
-function keepKeys(old, x, place) {
+function keepKeys(old, x, place, budget) {
   if (!isMap(old) || !isMap(x)) return;
   const drops = V139_DROPS[place] || new Set();
   for (const k of Object.keys(old)) {
@@ -512,7 +512,7 @@ function keepKeys(old, x, place) {
   for (const f of NESTED[place] || []) {
     const a = old[f], b = x[f];
     if (!Array.isArray(a) || !Array.isArray(b)) continue;
-    for (const [o, n] of pairItems(a, b)) keepKeys(o, n, `${place}.${f}`);
+    for (const [o, n] of pairItems(a, b, budget)) keepKeys(o, n, `${place}.${f}`, budget);
   }
 }
 // Which item of `a` each item of `b` is: by `id` when every id is there and once per list; with
@@ -520,7 +520,14 @@ function keepKeys(old, x, place) {
 // share in order, so an exercise added, taken out or moved leaves the others paired; without ids
 // (the sets of an exercise), by position only when the lists are as long as each other. Anything
 // else (a set taken out of the middle) is not guessed at.
-function pairItems(a, b) {
+// fase300: la búsqueda de la tirada más larga cuesta a.length * b.length celdas y un par de listas
+// de más de 40000 no se busca. `budget.cells` es lo que un PUT entero puede gastar en todos sus
+// pares juntos (quien escribe controla el tamaño de cada lista, hasta 5 MB: 1300 rutinas de 200
+// ejercicios con ids repetidos bloqueaban el hilo único 9,8 s). Agotado, un par se trata como uno
+// de más de 40000: no se adivina. Nada se guarda entre peticiones.
+export const LCS_PAIR_CELLS = 40000;
+export const LCS_PUT_CELLS = 1000000;
+function pairItems(a, b, budget) {
   const ids = xs => xs.map(x => (isMap(x) ? x.id : undefined));
   const ia = ids(a), ib = ids(b);
   const unique = xs => xs.every(k => k != null) && new Set(xs).size === xs.length;
@@ -528,7 +535,9 @@ function pairItems(a, b) {
     const by = new Map(a.map(x => [x.id, x]));
     return b.filter(x => by.has(x.id)).map(x => [by.get(x.id), x]);
   }
-  if (ia.every(k => k != null) && ib.every(k => k != null) && a.length * b.length <= 40000) {
+  if (ia.every(k => k != null) && ib.every(k => k != null) && a.length * b.length <= LCS_PAIR_CELLS
+      && (!budget || a.length * b.length <= budget.cells)) {
+    if (budget) budget.cells -= a.length * b.length;
     const L = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));
     for (let i = a.length - 1; i >= 0; i--) {
       for (let j = b.length - 1; j >= 0; j--) L[i][j] = same(ia[i], ib[j]) ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
@@ -543,13 +552,13 @@ function pairItems(a, b) {
   return b.map((x, i) => [a[i], x]);
 }
 /** Step 0 (above): put back into `next` what a writer that does not stamp left out of `cur`. */
-export function keepUnknown(cur, next) {
+export function keepUnknown(cur, next, budget = { cells: LCS_PUT_CELLS }) {
   if (!isMap(cur) || !isMap(next)) return next;
-  keepKeys(cur, next, 'state');
+  keepKeys(cur, next, 'state', budget);
   for (const f of ENTRY_LISTS) {
     if (!Array.isArray(cur[f]) || !Array.isArray(next[f])) continue;
     const before = new Map(cur[f].filter(x => isMap(x) && x.id != null).map(x => [x.id, x]));
-    for (const x of next[f]) if (isMap(x) && x.id != null && before.has(x.id)) keepKeys(before.get(x.id), x, f);
+    for (const x of next[f]) if (isMap(x) && x.id != null && before.has(x.id)) keepKeys(before.get(x.id), x, f, budget);
   }
   return next;
 }

@@ -19,6 +19,7 @@ export const BUDGETS = {
   // Admin
   'admin.gyms': { max: 300, windowMs: H },
   'data.admin': { max: 300, windowMs: H },            // ADMIN_DATA_VIEW reads
+  'data.put': { max: 30, windowMs: 60000 },            // PUT /api/data (fase300), por perfil y minuto
   // Shared library (docs/dev/SHARED-LIBRARY-API.md)
   'library.list': { max: 600, windowMs: H },
   'library.publish': { max: 20, windowMs: H },
