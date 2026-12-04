@@ -226,3 +226,10 @@ el push no caiga al inglés en los idiomas que la API no trae. En la API, un des
 sin id si hay filas con el id del dispositivo, y entre varias con el mismo id solo suena la más reciente. «from opengym» lo pone el sistema con el
 nombre que la web tenía al instalarla en la pantalla de inicio (el manifest ya dice AezioGym desde la marca): hay que borrar el icono y volver a
 añadirlo. Cambian la web (:154) y la API (:154).
+
+El ajuste de pauta del entrenador pasa el peso a libras (fase282, AezioGym 1.4.5-aezio.11): el peso de un ajuste (`applyCoachPatch` en
+`frontend/src/lib/coach-import.js`) llega en kg igual que en un plan, pero se guardaba tal cual, así que a un perfil en lb 60 kg se le guardaban como
+60 lb (el paso del back-off sí se convertía). Ahora se pasa con `convertWeight` de `units.js` (la que usa `parsePlan` para un plan completo, lb a 0,5),
+solo si es un número mayor que 0, así que un ajuste y un plan con el mismo peso dan el mismo número; se guarda en la unidad del perfil aunque el
+ejercicio tenga unidad propia (#657), como hace el plan. Las demás rutas del entrenador (planes enteros, confirmación de entrenos, medidas) ya
+convertían o no llevan pesos de pauta. Cambia solo la web (:155); la API sigue en :154.

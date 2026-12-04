@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { parseCoachPlan, applyCoachPlan, applyCoachPatch } from './coach-import.js'
 import { EXIDX } from './exercises.js'
+import { convertWeight } from './units.js'
 
 // Fase 252: último al fallo, back-off (con su paso), sustitutos y propiedad de las claves del entrenador.
 const raw = (ex, extra = {}) => ({ opengym_plan: 1, plan_id: 36, name: 'Plan', week: {}, customEx: [], skipped: [], routines: [{ id: 'aezio-36-0', name: 'Día 1', ex }], ...extra })
@@ -241,5 +242,49 @@ describe('coachWeight e inc', () => {
     applyCoachPlan(s, plan([{ id: '1299', sets: 3, reps: 8, weight: 80, backoff: true, inc: 5 }], { coach_weight: true }))
     expect(s.routines[0].src.coachWeight).toBe(true)
     expect(s.routines[0].ex[0]).toMatchObject({ weight: 80, backoff: true, inc: 5 })
+  })
+})
+
+// Fase 282: el peso de un ajuste de pauta llega en kg y se guarda en la unidad del perfil, igual que el de un plan.
+describe('peso de un ajuste de pauta (patch)', () => {
+  const patched = (unit, change, base = { id: '1299', sets: 3, reps: 8 }) => {
+    const s = fresh(unit)
+    applyCoachPlan(s, plan([base], {}, unit))
+    applyCoachPatch(s, { changes: [{ routine: 'aezio-36-0', id: '1299', sets: 3, reps: 8, ...change }] })
+    return s.routines[0].ex[0]
+  }
+
+  it('perfil en lb: 60 kg se guardan como 132,5 lb', () => {
+    expect(convertWeight(60, 'kg', 'lb')).toBe(132.5)
+    expect(patched('lb', { weight: 60 }).weight).toBe(132.5)
+  })
+
+  it('perfil en kg: 60 se queda en 60', () => {
+    expect(patched('kg', { weight: 60 }).weight).toBe(60)
+  })
+
+  it('sin peso o con peso 0 no se inventa uno (y se quita el que hubiera mandado antes el entrenador)', () => {
+    for (const unit of ['kg', 'lb']) {
+      for (const weight of [undefined, 0, null, -5, 'x']) expect(patched(unit, { weight }).weight).toBeUndefined()
+      expect(patched(unit, { weight: 0 }, { id: '1299', sets: 3, reps: 8, weight: 80 }).weight).toBeUndefined()
+    }
+  })
+
+  it('un patch y un plan completo con el mismo peso dan el mismo número en lb', () => {
+    for (const w of [20, 42.5, 60, 100, 137.3]) {
+      const fromPlan = exOf([{ id: '1299', sets: 3, reps: 8, weight: w }], {}, 'lb')[0].weight
+      expect(patched('lb', { weight: w }).weight).toBe(fromPlan)
+    }
+  })
+
+  it('en series por tiempo con peso también se convierte', () => {
+    const e = patched('lb', { mode: 'time', sec: 40, weight: 20 }, { id: '1299', sets: 3, mode: 'time', sec: 40 })
+    expect(e.weight).toBe(convertWeight(20, 'kg', 'lb'))
+  })
+
+  it('el paso del back-off sigue convirtiéndose igual junto al peso', () => {
+    const e = patched('lb', { weight: 60, backoff: true, inc: 2.5 })
+    expect(e).toMatchObject({ weight: 132.5, backoff: true, inc: 5 })
+    expect(patched('kg', { weight: 60, backoff: true, inc: 2.5 })).toMatchObject({ weight: 60, inc: 2.5 })
   })
 })

@@ -16,7 +16,7 @@ import { DEFAULT_GLYPH } from './glyphs.js'
 import { t } from './i18n.js'
 import { REST, stopPass, saveRotation, chooseFixedWeek } from './rotation.js'
 import { addWeighIn, removeWeighIn, readingsOf, dailyModeOf } from './weigh-ins.js'
-import { convertBodyWeight, convertStep } from './units.js'
+import { convertBodyWeight, convertStep, convertWeight } from './units.js'
 import { cleanBackups, cleanBackupConfigs } from './routine-backups.js'
 import { normalizeMeasurementEntry, emptyMeasurement, MEASUREMENT_KEYS, DEFAULT_MEASUREMENT_KEYS } from './measurements.js'
 
@@ -356,8 +356,12 @@ export function applyCoachPatch(s, patch) {
     if (!ex) continue
     const untouched = routine.src.sig === signature(routine.ex)
     // El paso del back-off llega en kg; en lb se pasa como el de un plan (convertStep), igual que parseCoachPlan.
-    const inc = typeof change.inc === 'number' ? convertStep(change.inc, 'kg', s.unit === 'lb' ? 'lb' : 'kg', 2) : undefined
-    const next = toConfig({ id: ex.id, sets: change.sets, reps: change.reps, repsMin: change.repsMin, repsMax: change.repsMax, sec: change.sec, mode: change.mode, weight: change.weight, prog: change.prog, setsMax: change.setsMax, inc, coach: change })
+    const unit = s.unit === 'lb' ? 'lb' : 'kg'
+    const inc = typeof change.inc === 'number' ? convertStep(change.inc, 'kg', unit, 2) : undefined
+    // El peso también llega en kg y se guarda en la unidad del perfil (también si el ejercicio tiene unidad propia, #657),
+    // con la misma función y redondeo que un plan completo (parsePlan): el ajuste y el plan dan el mismo número.
+    const weight = Number(change.weight) > 0 ? convertWeight(Number(change.weight), 'kg', unit) : change.weight
+    const next = toConfig({ id: ex.id, sets: change.sets, reps: change.reps, repsMin: change.repsMin, repsMax: change.repsMax, sec: change.sec, mode: change.mode, weight, prog: change.prog, setsMax: change.setsMax, inc, coach: change })
     // Misma regla que el reenvío de un plan: solo se quita lo que el entrenador había mandado para este ejercicio.
     // Una rutina de antes de la fase 252 no guarda coachKeys: se parte de lo que cada ejercicio tiene ahora de la fase 239.
     const keys = routine.src.coachKeys || Object.fromEntries(routine.ex.map(x => [x.id, COACH_OPTION_KEYS_V239.filter(k => k in x)]))
