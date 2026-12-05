@@ -1,3 +1,8 @@
+# AezioGym (fase314, 05/12/2026, decidido por Marc): las librerías npm (frontend, api, mcp) ya no
+# reciben propuestas mensuales de versión (open-pull-requests-limit: 0); solo las actualizaciones de
+# SEGURIDAD de Dependabot, que GitHub abre aparte cuando hay un aviso (activar en Settings → Code
+# security → Dependabot security updates). Las imágenes Docker y las actions de GitHub siguen con
+# propuestas mensuales. Para volver a recibir las de npm, sube de nuevo el límite de cada bloque.
 # Dependency updates, deliberately quiet.
 #
 # openGym is dependency-light on purpose: the frontend is React + Router + Zustand, and api/
@@ -19,7 +24,8 @@ updates:
     directory: /frontend
     schedule:
       interval: monthly
-    open-pull-requests-limit: 3
+    # AezioGym: 0 = sin propuestas de versión; las de seguridad siguen llegando aparte
+    open-pull-requests-limit: 0
     groups:
       # Routine bumps arrive as one PR. Runtime and build tooling move together anyway (a Vite
       # bump usually wants its plugin bumped), and splitting them doubles the review without
@@ -42,7 +48,8 @@ updates:
     directory: /api
     schedule:
       interval: monthly
-    open-pull-requests-limit: 3
+    # AezioGym: 0 = sin propuestas de versión; las de seguridad siguen llegando aparte
+    open-pull-requests-limit: 0
     groups:
       api:
         patterns: ['*']
@@ -58,7 +65,8 @@ updates:
     directory: /mcp
     schedule:
       interval: monthly
-    open-pull-requests-limit: 2
+    # AezioGym: 0 = sin propuestas de versión; las de seguridad siguen llegando aparte
+    open-pull-requests-limit: 0
     groups:
       mcp:
         patterns: ['*']
