@@ -46,10 +46,18 @@ jobs:
       android: ${{ steps.f.outputs.android == 'true' || github.event_name == 'workflow_dispatch' }}
       catalogue: ${{ steps.f.outputs.catalogue == 'true' || github.event_name == 'workflow_dispatch' }}
       routines: ${{ steps.f.outputs.routines == 'true' || github.event_name == 'workflow_dispatch' }}
+      # AezioGym (fase315): el repositorio público no lleva las imágenes de Gym visual (licencia: solo
+      # catalogue/media/NOTICE.md). Lo que las copia (web de rutinas, app de Android, huellas del
+      # catálogo) se salta cuando no están; con las imágenes presentes, todo corre como en openGym.
+      media: ${{ steps.media.outputs.present }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Are the licensed stills in this checkout? (AezioGym)
+        id: media
+        run: |
+          if [ -n "$(ls -A catalogue/media/still 2>/dev/null)" ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; fi
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: f
         with:
@@ -334,6 +342,7 @@ jobs:
       - name: Media stay within 180 px (licence)
         run: node scripts/catalogue/check-media.mjs
       - name: The community library blocks every catalogue file (licence, by checksum)
+        if: needs.changes.outputs.media == 'true'
         run: node scripts/catalogue/media-hashes.mjs --check
 
   # The community routines (opengym.ch/routines): every file checked the way the submit service
@@ -341,7 +350,7 @@ jobs:
   # Seconds, no npm install.
   routines:
     needs: changes
-    if: needs.changes.outputs.routines == 'true'
+    if: needs.changes.outputs.routines == 'true' && needs.changes.outputs.media == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -497,7 +506,7 @@ jobs:
   # is the release machine's job (scripts/android/build-release.sh).
   android:
     needs: changes
-    if: needs.changes.outputs.android == 'true'
+    if: needs.changes.outputs.android == 'true' && needs.changes.outputs.media == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
