@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useStore } from '../store/useStore.js'
-import { bodyParts, useVisibleVersion, allExercises, equipmentOf, searchExercises } from '../lib/exercises.js'
+import { bodyParts, allExercises, equipmentOf, searchExercises } from '../lib/exercises.js'
+import { useVisibleVersion } from '../lib/visible-version.js'
 import { activeProfile, exAvailable } from '../lib/equipment.js'
 import { bestWeightFor } from '../lib/history.js'
 import { fmtNum, exCount, exerciseNameText } from '../lib/format.js'

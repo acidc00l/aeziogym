@@ -1,4 +1,3 @@
-import { useSyncExternalStore } from 'react'
 import { EXDB, EXALIAS } from './exercises-data.js'
 import MUSCLE_MAP from './exercise-muscle-map.json' with { type: 'json' }
 import V13_IDS from './catalogue-v13-ids.json' with { type: 'json' }
@@ -168,8 +167,8 @@ export const visibleCatalogue = () => {
 /** Las partes del cuerpo que tienen algún ejercicio visible. */
 export const bodyParts = () => (filtering() ? [...new Set(visibleCatalogue().map(e => e.bp))].sort() : BODYPARTS)
 export const subscribeVisible = fn => { visibleSubs.add(fn); return () => visibleSubs.delete(fn) }
-/** Cambia cuando llega otra lista o cambia el modo AezioGym; para que las listas se repinten. */
-export const useVisibleVersion = () => useSyncExternalStore(subscribeVisible, () => visibleVersion)
+/** Cambia cuando llega otra lista o cambia el modo AezioGym; el gancho de React que lo usa (useVisibleVersion) está en visible-version.js: este archivo se carga también en node puro (api, mcp) y no puede importar react. */
+export const getVisibleVersion = () => visibleVersion
 subscribeBuildCaps(() => { visibleCache = null; visibleVersion++; visibleSubs.forEach(fn => { try { fn() } catch { /* idem */ } }) })
 try { setVisibleExercises(JSON.parse(localStorage.getItem(VISIBLE_KEY) || 'null')) } catch { /* sin almacenamiento */ }
 
