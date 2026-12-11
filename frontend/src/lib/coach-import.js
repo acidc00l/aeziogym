@@ -33,7 +33,10 @@ const COACH_CORE_KEYS = ['sets', 'reps', 'sec', 'min', 'mode', 'weight', 'repsMi
 // Fase 239: en rutinas aplicadas antes de guardar src.coachKeys se siguen quitando si no llegan.
 const COACH_OPTION_KEYS_V239 = ['restSec', 'tempo', 'intensifier', 'warmup', 'warmupRows', 'note']
 const COACH_OPTION_KEYS_V252 = ['lastToFailure', 'backoff', 'inc', 'subs']
-const COACH_OPTION_KEYS = [...COACH_OPTION_KEYS_V239, ...COACH_OPTION_KEYS_V252]
+// Fase 362: «por lado» (las repeticiones llegan ya como total de los dos lados) y «asistido» (el peso es ayuda:
+// menos es más difícil). Como las de la fase 252, solo se quitan si las había mandado el entrenador.
+const COACH_OPTION_KEYS_V362 = ['side', 'assisted']
+const COACH_OPTION_KEYS = [...COACH_OPTION_KEYS_V239, ...COACH_OPTION_KEYS_V252, ...COACH_OPTION_KEYS_V362]
 const COACH_KEYS = [...COACH_CORE_KEYS, ...COACH_OPTION_KEYS]
 const INC_MAX = 50
 const COACH_NOTE_MAX = Math.min(280, NOTE_MAX)
@@ -58,6 +61,9 @@ function coachOptions(o, kind, reps, own = {}) {
   const subs = cleanSubs(o.subs, own.id)
   if (subs.length) out.subs = subs
   if (kind === 'cardio') return out
+  // Por lado: repeticiones o tiempo (un tiempo por lado es un tiempo en cada lado). Asistido: solo repeticiones.
+  if (o.side === true) out.side = true
+  if (kind === 'reps' && o.assisted === true) out.assisted = true
   if (o.lastToFailure === true) out.lastToFailure = true
   const w = o.warmup
   if (w && typeof w === 'object' && !Array.isArray(w)) {
@@ -210,7 +216,7 @@ export function parseCoachPlan(raw, unit = 'kg') {
   const planId = Number(raw && raw.plan_id)
   if (!Number.isInteger(planId) || planId < 1) throw new Error(t('this isn’t an AezioGym plan file'))
   // parsePlan limpia a su manera el calentamiento, el intensificador y el descanso: el original va aparte (`coach`).
-  const stash = e => (e && typeof e === 'object' ? { ...e, coach: { restSec: e.restSec, tempo: e.tempo, intensifier: e.intensifier, warmup: e.warmup, note: e.note, lastToFailure: e.lastToFailure, backoff: e.backoff, inc: e.inc, subs: e.subs } } : e)
+  const stash = e => (e && typeof e === 'object' ? { ...e, coach: { restSec: e.restSec, tempo: e.tempo, intensifier: e.intensifier, warmup: e.warmup, note: e.note, lastToFailure: e.lastToFailure, backoff: e.backoff, inc: e.inc, subs: e.subs, side: e.side, assisted: e.assisted } } : e)
   const withRaw = { ...raw, unit: 'kg', routines: Array.isArray(raw.routines) ? raw.routines.map(r => (r && Array.isArray(r.ex) ? { ...r, ex: r.ex.map(stash) } : r)) : raw.routines }
   const bundle = parsePlan(withRaw, unit)
   const routines = bundle.routines

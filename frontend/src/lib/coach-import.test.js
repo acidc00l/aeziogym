@@ -82,6 +82,40 @@ describe('applyCoachPlan', () => {
   })
 })
 
+describe('por lado y asistido del entrenador (fase 362)', () => {
+  it('el plan trae por lado con las repeticiones ya en total, y asistido solo en repeticiones', () => {
+    const p = parseCoachPlan(raw([day(0, [
+      { id: lift, sets: 3, reps: 20, repsMin: 16, repsMax: 20, side: true },
+      { id: lift2, sets: 3, reps: 10, weight: 10, assisted: true },
+      { id: lift, sets: 2, mode: 'time', sec: 30, side: true, assisted: true },
+      { id: cardio, sets: 1, mode: 'time', sec: 1800, side: true, assisted: true }
+    ])]))
+    const [bulgara, ghr, plancha, cinta] = p.routines[0].ex
+    expect(bulgara).toMatchObject({ id: lift, sets: 3, reps: 20, repsMin: 16, side: true })
+    expect(ghr).toMatchObject({ id: lift2, reps: 10, weight: 10, assisted: true })
+    expect(plancha).toMatchObject({ mode: 'time', sec: 30, side: true })
+    expect(plancha.assisted).toBeUndefined()
+    expect(cinta).toEqual({ id: cardio, sets: 1, min: 30 })
+  })
+  it('un ajuste suelto también los trae, y al dejar de mandarlos se quitan', () => {
+    const S = state()
+    applyCoachPlan(S, parseCoachPlan(raw([day(0, [{ id: lift, sets: 3, reps: 8 }])])))
+    const r = S.routines.find(x => x.id === 'aezio-36-0')
+    applyCoachPatch(S, { changes: [{ routine: 'aezio-36-0', id: lift, sets: 3, reps: 20, repsMin: 16, repsMax: 20, side: true, assisted: true }] })
+    expect(r.ex[0]).toMatchObject({ reps: 20, repsMin: 16, side: true, assisted: true })
+    applyCoachPatch(S, { changes: [{ routine: 'aezio-36-0', id: lift, sets: 3, reps: 10 }] })
+    expect(r.ex[0].side).toBeUndefined()
+    expect(r.ex[0].assisted).toBeUndefined()
+  })
+  it('el por lado que puso el cliente por su cuenta se conserva al reenviar el plan', () => {
+    const S = state()
+    applyCoachPlan(S, parseCoachPlan(raw([day(0, [{ id: lift, sets: 3, reps: 16 }])])))
+    S.routines.find(x => x.id === 'aezio-36-0').ex[0].side = true
+    applyCoachPlan(S, parseCoachPlan(raw([day(0, [{ id: lift, sets: 3, reps: 18 }])])))
+    expect(S.routines.find(x => x.id === 'aezio-36-0').ex[0]).toMatchObject({ reps: 18, side: true })
+  })
+})
+
 describe('coachNextRoutine', () => {
   const plan = n => ({ id: `aezio-36-${n}`, name: `Día ${n + 1}`, ex: [], src: { plan: 36 } })
   const S = workouts => ({ routines: [{ id: 'mine', name: 'Mía', ex: [] }, plan(1), plan(0), plan(2)], workouts })
