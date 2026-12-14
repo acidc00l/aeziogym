@@ -7,10 +7,12 @@
 // 2. coachLanguagePacks: the language packs are loaded on demand with import.meta.glob over every
 //    language; the trainer's view is in Spanish only, so the glob is narrowed (and the exercise
 //    steps and descriptions, which Progress never shows, are left out) instead of shipping 25 packs.
-// 3. coachManifest: writes manifest.json beside the build for the web page that embeds it.
+// 3. coachManifest: writes manifest.json beside the build for the web page that embeds it, and (fase390)
+//    muscle-weights.json, the app's muscle model as data, named in the manifest as `muscle_weights`.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { dirname, relative, resolve } from 'node:path'
 import { execFileSync } from 'node:child_process'
+import { buildMuscleWeights } from './coach-muscle-weights.mjs'
 
 /** File (relative to src/) that is replaced -> the file that replaces it. */
 export const SUBSTITUTES = {
@@ -70,7 +72,7 @@ export function coachManifest({ srcDir, outDir, version }) {
     name: 'coach-progress-manifest',
     apply: 'build',
     // After the bundle is written: the CSS asset only exists in the bundle from this point on.
-    writeBundle(options, bundle) {
+    async writeBundle(options, bundle) {
       const chunks = Object.values(bundle)
       const entry = chunks.find(c => c.type === 'chunk' && c.isEntry)
       if (!entry) throw new Error('coach-progress: no hay chunk de entrada')
@@ -94,6 +96,15 @@ export function coachManifest({ srcDir, outDir, version }) {
         entry_js: entry.fileName,
         css,
         keys_used: [...keys].sort(),
+      }
+      // The muscle model for the trainer's coverage card. If it cannot be produced the view still builds
+      // (Progress keeps updating) and the manifest simply does not name the file: the card then says "not available".
+      try {
+        const weights = await buildMuscleWeights({ version, commit })
+        writeFileSync(resolve(options.dir || outDir, 'muscle-weights.json'), JSON.stringify(weights) + '\n')
+        manifest.muscle_weights = 'muscle-weights.json'
+      } catch (err) {
+        console.warn('coach-progress: no se pudo generar muscle-weights.json: ' + (err && err.message ? err.message : err))
       }
       writeFileSync(resolve(options.dir || outDir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n')
     },
