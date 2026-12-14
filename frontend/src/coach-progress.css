@@ -26,3 +26,6 @@ html, body { background: transparent !important; }
   .stats-sect .seg button span, .mus-ctl > .seg button span { white-space: normal; text-align: center; overflow-wrap: break-word; min-width: 0; }
   .mus-ctl { flex-wrap: wrap; }
 }
+
+/* index.css cuts the scroll chaining with overscroll-behavior: none; the wheel over the frame must scroll the panel's page. */
+html, body { overscroll-behavior: auto; }
