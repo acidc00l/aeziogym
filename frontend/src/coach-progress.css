@@ -7,3 +7,22 @@ body { margin: 0; position: relative; }
 .stats-index { position: static; }
 /* A sheet is as tall as the part of the frame that is on screen (SheetHost), not as the whole frame. */
 .coach-sheet-box .sheet, .coach-sheet-box .center { max-height: calc(100% - 12px) !important; }
+
+/* The panel's own background shows through; the cards keep theirs. A color-scheme that differs from
+   the panel's would make the frame opaque, so the page does not declare one. */
+:root, :root[data-theme="light"] { color-scheme: normal; }
+html, body { background: transparent !important; }
+.stats-index { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* Narrow frames (a phone-width panel): nothing may overlap or scroll sideways. */
+@media (max-width: 480px) {
+  /* the four parts as two rows of two; the chosen one is painted on its own button */
+  .stats-index-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+  .stats-index-seg .seg-sel { display: none; }
+  .stats-index-seg button.on { background: #fff; border-radius: 7px; box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+  :root:not([data-theme="light"]) .stats-index-seg button.on { background: #636366; }
+  /* every other segmented control: smaller type, labels may take two lines */
+  .stats-sect .seg button, .mus-ctl .seg button { padding: 6px 3px; font-size: .75rem; gap: 2px; line-height: 1.15; }
+  .stats-sect .seg button span, .mus-ctl > .seg button span { white-space: normal; text-align: center; overflow-wrap: break-word; min-width: 0; }
+  .mus-ctl { flex-wrap: wrap; }
+}
