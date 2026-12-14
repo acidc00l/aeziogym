@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
+import { readonlyView } from '../lib/readonly-view.js'
 import { t } from '../lib/i18n.js'
 import { nameIn } from '../lib/a11y-name.js'
 import { fmtNum, exerciseNameText } from '../lib/format.js'
@@ -29,7 +30,7 @@ function SexHint({ S }) {
   if (sexOf(S)) return <div className="small dim slevel-src">{t('Against published strength standards, worked out on this device.')}</div>
   return <div className="small dim slevel-src">
     {t('Using the men’s table for now. Add your sex and year of birth for a fairer read.')}{' '}
-    <button type="button" className="slevel-about" onClick={aboutYouSheet}>{t('About you')}</button>
+    {!readonlyView() && <button type="button" className="slevel-about" onClick={aboutYouSheet}>{t('About you')}</button>}
   </div>
 }
 
@@ -66,7 +67,7 @@ export function StrengthLevelsCard({ S }) {
   return <div className="card" data-strength-levels>
     <div className="row between" style={{ marginBottom: 6 }}>
       <h2 style={{ margin: 0 }}>{t('Strength levels')}</h2>
-      <Button size="sm" icon="person" onClick={aboutYouSheet}>{t('About you')}</Button>
+      {!readonlyView() && <Button size="sm" icon="person" onClick={aboutYouSheet}>{t('About you')}</Button>}
     </div>
     {shown.map(lv => <div key={lv.lift} className="slevel-row" role="group"
       aria-label={(EXIDX[lv.id] ? exerciseNameText(EXIDX[lv.id]) : lv.id) + ': ' + t(LEVEL_NAME[lv.name]) + ', ' + t('{0} × body weight', fmtRatio(lv.ratio))}>

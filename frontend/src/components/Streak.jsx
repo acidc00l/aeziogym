@@ -13,6 +13,7 @@ import { freezeLine } from '../lib/streak-explain.js'
 import { levelOf, earnedBadges, pinnedBadges, pinnedIds, togglePin, PIN_MAX } from '../lib/levels.js'
 import { monthLabel } from '../lib/challenge-copy.js'
 import { useUI } from '../store/useUI.js'
+import { readonlyView } from '../lib/readonly-view.js'
 
 /* The week streak's extras (lib/streak.js): the best run and the freezes under the streak, the
    milestone badges on Stats, and Home's little party when a week is done or a badge is reached.
@@ -197,15 +198,18 @@ export function LevelBar ({ info }) {
   const lv = levelOf(S, info)
   if (!lv) return null
   const line = t('{0} points to level {1}', lv.need, lv.n + 1)
-  return <button type="button" className="level-bar" data-level={lv.n} onClick={() => profileBadgesSheet(info)} aria-haspopup="dialog"
+  // Read-only (the trainer's view): the level as it stands, without the sheet that pins badges.
+  const ro = readonlyView()
+  const Tag = ro ? 'div' : 'button'
+  return <Tag {...(ro ? {} : { type: 'button', onClick: () => profileBadgesSheet(info), 'aria-haspopup': 'dialog' })} className="level-bar" data-level={lv.n}
     aria-label={t('Level {0}', lv.n) + '. ' + line}>
     <span className="level-n" aria-hidden="true"><span className="level-k">{t('Level')}</span><b>{lv.n}</b></span>
     <span className="level-m">
       <span className="pbar-t small"><span>{line}</span></span>
       <span className="pbar" aria-hidden="true"><i style={{ '--p': Math.min(1, lv.pct) }} /></span>
     </span>
-    <Icon name="chevronRight" className="chev" />
-  </button>
+    {!ro && <Icon name="chevronRight" className="chev" />}
+  </Tag>
 }
 
 /** One earned badge as a medal with its name: a streak milestone or a challenge month. */

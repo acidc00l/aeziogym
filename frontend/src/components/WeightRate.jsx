@@ -5,6 +5,7 @@
 import { useMemo, useState } from 'react'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
+import { readonlyView } from '../lib/readonly-view.js'
 import { t, dateLocale } from '../lib/i18n.js'
 import { weightRate, rateCorridor, rateStatus } from '../lib/bodyweight.js'
 import Icon from './Icon.jsx'
@@ -28,12 +29,14 @@ export default function WeightRate({ S }) {
   const corridor = rateCorridor(S.rateGoal)
   if (!rate.enough && !corridor) return null
   const status = rateStatus(rate, S.rateGoal)
-  return <button type="button" className="bw-rate small" onClick={rateGoalSheet} aria-label={t('Weekly rate')}>
+  // Read-only (the trainer's view): the same line, as text; the range is edited by the client in the app.
+  const Tag = readonlyView() ? 'div' : 'button'
+  return <Tag {...(readonlyView() ? {} : { type: 'button', onClick: rateGoalSheet })} className="bw-rate small" aria-label={t('Weekly rate')}>
     <Icon name="chartLine" style={{ fontSize: 'var(--fs-footnote)' }} />
     <span className="bw-rate-t">{rate.enough ? rateText(rate, S.unit) : t('A few more weigh-ins, spread over the next days, and you get a weekly trend.')}</span>
     {status && <b style={{ color: STATUS[status].color }}>{STATUS[status].text(corridor.dir)}</b>}
-    <Icon name="chevronRight" className="dim" style={{ fontSize: 'var(--fs-caption2)', marginInlineStart: 'auto' }} />
-  </button>
+    {!readonlyView() && <Icon name="chevronRight" className="dim" style={{ fontSize: 'var(--fs-caption2)', marginInlineStart: 'auto' }} />}
+  </Tag>
 }
 
 function RateGoalSheet({ close }) {

@@ -4,6 +4,7 @@ import V13_IDS from './catalogue-v13-ids.json' with { type: 'json' }
 import { t, getVersion, exerciseNameSearchText, bindOwnExercise } from './i18n-core.js'
 import { exerciseAliases, aliasSnapshot } from './exercise-aliases.js'
 import { aezioBuild, subscribeBuildCaps } from './build-caps.js'
+import { READONLY_BUILD } from './readonly-view.js'
 
 export { EXDB }
 
@@ -170,11 +171,12 @@ export const subscribeVisible = fn => { visibleSubs.add(fn); return () => visibl
 /** Cambia cuando llega otra lista o cambia el modo AezioGym; el gancho de React que lo usa (useVisibleVersion) está en visible-version.js: este archivo se carga también en node puro (api, mcp) y no puede importar react. */
 export const getVisibleVersion = () => visibleVersion
 subscribeBuildCaps(() => { visibleCache = null; visibleVersion++; visibleSubs.forEach(fn => { try { fn() } catch { /* idem */ } }) })
-try { setVisibleExercises(JSON.parse(localStorage.getItem(VISIBLE_KEY) || 'null')) } catch { /* sin almacenamiento */ }
+// La vista de solo lectura del entrenador no toca el almacenamiento del navegador ni pide nada a la red.
+if (!READONLY_BUILD) { try { setVisibleExercises(JSON.parse(localStorage.getItem(VISIBLE_KEY) || 'null')) } catch { /* sin almacenamiento */ } }
 
 /** Pide la lista a la web de Aezio y la guarda. Sin lista, con error o sin red se queda la anterior. */
 export function loadVisibleExercises() {
-  if (typeof window === 'undefined' || !aezioBuild()) return Promise.resolve()
+  if (typeof window === 'undefined' || !aezioBuild() || READONLY_BUILD) return Promise.resolve()
   const own = /^\//.test(VISIBLE_URL) || /(^|\.)aezio\.website$/.test(location.hostname)
   if (!own) return Promise.resolve()
   return fetch(VISIBLE_URL, { credentials: 'omit' })

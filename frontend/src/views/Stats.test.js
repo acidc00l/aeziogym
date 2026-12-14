@@ -21,7 +21,8 @@ describe('Stats mixed-entry metric contract', () => {
     expect((source.match(/muscleExercises\.length \? <div className="sbar-list">\{muscleExercises\.map\(row =>/g) || []).length).toBe(1)
     // The handler must be one that exists: the previous `onExercise` was never defined and
     // every tap threw (QA C13), so the row opens the exercise history sheet instead.
-    expect(source).toContain('onClick={() => exerciseHistorySheet(row.id)}')
+    // (the read-only Progress build leaves the tap out: lib/readonly-view.js)
+    expect(source).toMatch(/onClick=\{(RO \? undefined : )?\(\) => exerciseHistorySheet\(row\.id\)\}/)
     expect(source).not.toContain('onExercise')
   })
 

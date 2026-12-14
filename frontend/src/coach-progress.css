@@ -1,0 +1,9 @@
+/* The read-only Progress build, inside the trainer's panel: the page is an iframe as tall as its
+   content, so nothing may be as tall as the screen, and the app's tab-bar room is not needed. */
+html, body { min-height: 0; }
+body { margin: 0; position: relative; }
+#app { max-width: 880px; padding-bottom: 16px; padding-top: 8px; }
+/* No scroll in the frame: the part index does not stick to anything. */
+.stats-index { position: static; }
+/* A sheet is as tall as the part of the frame that is on screen (SheetHost), not as the whole frame. */
+.coach-sheet-box .sheet, .coach-sheet-box .center { max-height: calc(100% - 12px) !important; }

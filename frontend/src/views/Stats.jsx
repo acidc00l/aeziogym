@@ -56,6 +56,7 @@ import { exView, exUnitOf, shownWeight } from '../lib/ex-unit.js'
 import { isOn } from '../lib/modules.js'
 import { activityStimuli } from '../lib/activities.js'
 import { isoRun } from '../lib/bidi.js'
+import { readonlyView } from '../lib/readonly-view.js'
 
 // Set 1 to 5 on the per-set chart — system colours, so each line keeps its hue in dark mode.
 const SET_COLORS = ['var(--blue)', 'var(--green)', 'var(--orange)', 'var(--purple)', 'var(--pink)']
@@ -206,6 +207,9 @@ const SET_STATUS = { below: () => t('room for more'), in: () => t('in range'), a
    is still there to read. Fatigue and Strength stay one tap away in the same card. */
 function MusclesCard({ S, planFocus = false }) {
   const nav = useNavigate()
+  // The trainer's read-only build (lib/readonly-view.js): no jump to other screens, no range editor,
+  // no history sheet; the figures and the controls that only change what is shown stay.
+  const RO = readonlyView()
   const [view, setView] = useState('sets')
   const [mode, setMode] = useState(planFocus ? 'planned' : 'done')
   const [win, setWin] = useState(7)
@@ -232,7 +236,7 @@ function MusclesCard({ S, planFocus = false }) {
   const reset = () => { setSel(null); setMore(false) }
   // The exercises for a muscle (#553): the untrained chips, and an untrained muscle picked.
   const openMuscle = m => nav('/muscles?m=' + encodeURIComponent(m), { state: { from: '/stats' } })
-  const findExercises = m => <button type="button" className="mchip mfind" data-find-exercises={m}
+  const findExercises = m => RO ? null : <button type="button" className="mchip mfind" data-find-exercises={m}
     aria-label={t('Exercises for {0}', t(MUSCLE_NAME[m]))} onClick={() => openMuscle(m)}>{t('Exercises')}<Icon name="chevronRight" /></button>
   const selFatigue = sel ? (fatigue[sel] || 0) : 0
   const selRecovery = sel ? fatigueRecoveryMs(selFatigue, sel) : { toRecoveringMs: null, toReadyMs: null }
@@ -330,7 +334,7 @@ function MusclesCard({ S, planFocus = false }) {
               { key: 'r', mark: 'band', label: t('Target range') },
               ...(tickOn ? [{ key: 'p', mark: 'tick', label: t('Planned') }] : []),
             ]} />
-            <Button size="sm" variant="ghost" icon="slider" onClick={muscleTargetsSheet}>{t('Ranges')}</Button>
+            {!RO && <Button size="sm" variant="ghost" icon="slider" onClick={muscleTargetsSheet}>{t('Ranges')}</Button>}
           </div>
         </>}
       {!sel && missed.length > 0 && inWin.length > 0 && <>
@@ -341,8 +345,10 @@ function MusclesCard({ S, planFocus = false }) {
           <span className="mus-miss-n">{missed.length}</span>
           <Icon name={missOpen ? 'chevronUp' : 'chevronDown'} className="chev" />
         </button>
-        {missOpen && <div className="mchips">{missed.map(m => <button type="button" key={m} className="mchip miss" data-muscle={m}
-          aria-label={t('Exercises for {0}', t(MUSCLE_NAME[m]))} onClick={() => openMuscle(m)}>{t(MUSCLE_NAME[m])}</button>)}</div>}
+        {missOpen && <div className="mchips">{missed.map(m => RO
+          ? <span key={m} className="mchip miss" data-muscle={m}>{t(MUSCLE_NAME[m])}</span>
+          : <button type="button" key={m} className="mchip miss" data-muscle={m}
+            aria-label={t('Exercises for {0}', t(MUSCLE_NAME[m]))} onClick={() => openMuscle(m)}>{t(MUSCLE_NAME[m])}</button>)}</div>}
       </>}
     </div> : view === 'fatigue' ? <>
       <BodyMap className="tappable hm-fatigue" load={fatigue} thresholds={FATIGUE_LEVELS} body={S.body} selected={sel} onMuscle={toggleSel} />
@@ -382,7 +388,7 @@ function MusclesCard({ S, planFocus = false }) {
               <span className="sbar-l2">{t('Est. 1RM')}: {fmtNum(row.est)} {S.unit} · {fmtDate(row.estDate, true)}</span>
             </>}
             value={<><b>{fmtNum(row.current)} {S.unit}</b><span className="sbar-of"> · {Math.round(row.decay * 100)}%</span></>}
-            onClick={() => exerciseHistorySheet(row.id)} />
+            onClick={RO ? undefined : () => exerciseHistorySheet(row.id)} />
         ))}</div> : <div className="muted small">{t('No exercises with an estimated 1RM yet.')}</div>}
       </>}
       {!sel && <div className="muted small" style={{ marginTop: 10 }}>{t('Tap a muscle to see its exercises.')}</div>}
@@ -471,7 +477,7 @@ function EffortCard({ S }) {
           ? t('{0} rated · {1} estimated of {2} sets', sum.rated, sum.est, sum.done)
           : t('{0} of {1} finished sets rated', sum.rated, sum.done)}</span>
       </div>
-      {effortOf(S) === 'none' && <div className="small effort-off">
+      {effortOf(S) === 'none' && !readonlyView() && <div className="small effort-off">
         {t('Effort per set is off. Turn it on in Settings → Workout to keep rating.')}
       </div>}
       {pts.length > 1 && <>
@@ -508,7 +514,7 @@ export function ExerciseTimeCard({ S }) {
     {rows.length ? <div className="sbar-list">{shown.map(r => <BarRow key={r.id} fill={max ? r.avg / max : 0}
       label={nameOf(r.id)} labelClass={exerciseNameClass(EXIDX[r.id])}
       value={fmtDur(Math.max(r.avg, 60000))}
-      onClick={() => exerciseHistorySheet(r.id)} />)}</div> : <div className="muted small">{t('No timed sets in this period.')}</div>}
+      onClick={readonlyView() ? undefined : () => exerciseHistorySheet(r.id)} />)}</div> : <div className="muted small">{t('No timed sets in this period.')}</div>}
     {rows.length > TIME_ROWS && <Button className="sbar-more" trailingIcon={all ? 'chevronUp' : 'chevronDown'} aria-expanded={all} aria-label={nameIn(t('Time per exercise'), t(all ? 'Show less' : 'Show more'))}
       onClick={() => setAll(v => !v)}>{t(all ? 'Show less' : 'Show more')}</Button>}
   </div>
@@ -579,11 +585,18 @@ export function StatsIndex({ sections }) {
 
 export default function Stats() {
   const nav = useNavigate()
+  // The trainer's read-only build (lib/readonly-view.js, src/coach-progress.jsx): the same screen
+  // and figures, without what edits, leaves for another screen or needs the network. Always false
+  // in the app. The four parts are shown one at a time (there is no page to scroll to a part of).
+  const RO = readonlyView()
+  const [roPart, setRoPart] = useState('overview')
   // Exercises kept out of progression are kept out of the statistics too (lib/counted-log.js).
   const S = countedS(useStore(s => s.S))
   const photoUser = useStore(s => s.user)
   const photoConfig = useStore(s => s.config)
   const [range, setRange] = useState(90)
+  // Read-only: the heatmap's Time / Volume switch is only a view, kept here instead of in the profile.
+  const [roHeatmap, setRoHeatmap] = useState(null)
   // Plan's "Weekly muscle volume" row lands here (/stats?focus=weekly-volume): the Muscles card
   // opens on Planned and scrolls into view. The router is a HashRouter, so the query sits in the
   // hash; the scroll waits a frame for the page's own scroll-to-top on navigation to happen first.
@@ -889,7 +902,7 @@ export default function Stats() {
   // The pages behind Stats as one grouped list (stats redesign): they were four cards with a
   // paragraph and an Open button each, dressed as content. Under Body, where two of them live;
   // with the Body module off, at the end of Lifts, without the two that are Body's.
-  const linkRows = [
+  const linkRows = RO ? [] : [
     bodyOn && <Row key="m" title={t('Body measurements')} accessory="chevron" tour="stats-measure" className="stats-link"
       value={(S.measurements || []).length ? fmtDate(S.measurements[S.measurements.length - 1].d, true) : null}
       onClick={() => nav('/measurements')} />,
@@ -910,19 +923,26 @@ export default function Stats() {
     <div className="sect-b stats-links" data-stats-links>{linkRows}</div>
   </>
 
+  const part = sections.some(x => x.value === roPart) ? roPart : 'overview'
+  const show = v => !RO || part === v
+
   return <>
-    <div className="hdr"><SeasonDeco spot="stats-hdr" /><div><h1>{t('Stats')}</h1><div className="sub">{t('Progress & history')}</div></div>
+    {!RO && <div className="hdr"><SeasonDeco spot="stats-hdr" /><div><h1>{t('Stats')}</h1><div className="sub">{t('Progress & history')}</div></div>
       <div className="row" style={{ gap: 8 }}>
         <button className="iconbtn" onClick={reportSheet} aria-label={t('Performance report')} title={t('Performance report')}><Icon name="note" /></button>
         <button className="iconbtn" data-tour="stats-history" onClick={() => nav('/history')} aria-label={t('History')}><Icon name="history" /></button>
-      </div></div>
+      </div></div>}
 
     {/* The page in four parts (redesign 1.4.5, P5), each with its own heading, and a sticky index
         that jumps to them and follows the scroll. It is still one page: every card is where a
         scroll finds it. /stats?section=lifts (and body, effort) opens on that part. */}
-    <StatsIndex sections={sections} />
+    {RO
+      ? <nav className="stats-index" aria-label={t('Stats')}>
+        <Segmented className="stats-index-seg" value={part} onChange={setRoPart} options={sections} />
+      </nav>
+      : <StatsIndex sections={sections} />}
 
-    <section className="stats-sect" id="stats-overview" data-stats-sect="overview" aria-label={t('Overview')}>
+    {show('overview') && <section className="stats-sect" id="stats-overview" data-stats-sect="overview" aria-label={t('Overview')}>
     {/* The headline numbers as one divided card: three across, the lifetime total under them at
         full width (a few hundred sessions make a long number). The week streak is not a tile any
         more: it is the card right below, once. */}
@@ -939,7 +959,7 @@ export default function Stats() {
       </div>}
     </div>
 
-    {workouts.length > 0 && motivationOn && <StreakCard info={streak} onHelp={() => calendarSheet(undefined, { help: true })} />}
+    {workouts.length > 0 && motivationOn && <StreakCard info={streak} onHelp={RO ? undefined : () => calendarSheet(undefined, { help: true })} />}
     {/* The month's challenges and the trophy shelf (lib/challenges.js), folded to one line. */}
     {workouts.length > 0 && motivationOn && <ChallengesStatsCard S={S} />}
     {/* Daily form (v1.4.5): vitals from the phone's health store and what the check-ins say. */}
@@ -952,31 +972,33 @@ export default function Stats() {
       <h2>{t('Activity (last 12 months)')}</h2>
       <Heatmap
         S={S}
-        metric={S.heatmapMetric === 'vol' ? 'vol' : 'time'}
-        onMetricChange={metric => useStore.getState().update(s => { s.heatmapMetric = metric })}
-        onDay={iso => { const ws = workouts.filter(w => workoutDay(w) === iso); if (ws.length === 1) workoutDetailSheet(ws[0]); else if (ws.length) calendarSheet(iso); else dayOverrideSheet(iso) }}
+        metric={(RO && roHeatmap ? roHeatmap : S.heatmapMetric) === 'vol' ? 'vol' : 'time'}
+        onMetricChange={RO ? setRoHeatmap : metric => useStore.getState().update(s => { s.heatmapMetric = metric })}
+        onDay={RO ? undefined : iso => { const ws = workouts.filter(w => workoutDay(w) === iso); if (ws.length === 1) workoutDetailSheet(ws[0]); else if (ws.length) calendarSheet(iso); else dayOverrideSheet(iso) }}
       />
     </div>
 
     {workouts.length > 0 && <>
       <div className="row between stats-list-h">
         <h4 className="sec" style={{ margin: 0 }}>{t('Recent workouts')}</h4>
-        <Button size="sm" variant="ghost" trailingIcon="chevronRight" onClick={() => nav('/history')}>{t('All')} {workouts.length}</Button>
+        {!RO && <Button size="sm" variant="ghost" trailingIcon="chevronRight" onClick={() => nav('/history')}>{t('All')} {workouts.length}</Button>}
       </div>
-      <div className="list">{recent.map(w => <WorkoutRow key={w.id} w={w} onClick={() => workoutDetailSheet(w)} />)}</div>
+      <div className="list">{recent.map(w => <WorkoutRow key={w.id} w={w} onClick={RO ? undefined : () => workoutDetailSheet(w)} />)}</div>
     </>}
 
-    </section>
+    </section>}
 
-    {bodyOn && <section className="stats-sect" id="stats-body" data-stats-sect="body" aria-labelledby="stats-h-body">
+    {bodyOn && show('body') && <section className="stats-sect" id="stats-body" data-stats-sect="body" aria-labelledby="stats-h-body">
       <h2 className="stats-sect-h" id="stats-h-body">{t('Body')}</h2>
     <div className="card">
       <div className="row between bw-head" style={{ marginBottom: 8 }}>
         <h2 style={{ margin: 0 }}>{t('Body weight')}</h2>
-        <div className="row" style={{ gap: 8 }}>
-          <Button size="sm" icon="target" style={S.targetW ? { color: 'var(--gold-ink)' } : undefined} onClick={goalSheet}>{S.targetW ? fmtNum(S.targetW) : t('Goal')}</Button>
-          <Button size="sm" icon="plus" onClick={() => bwSheet()}>{t('Log')}</Button>
-        </div>
+        {RO
+          ? S.targetW && <span className="small" style={{ color: 'var(--gold-ink)' }}>{t('Goal')} {fmtNum(S.targetW)} {S.unit}</span>
+          : <div className="row" style={{ gap: 8 }}>
+            <Button size="sm" icon="target" style={S.targetW ? { color: 'var(--gold-ink)' } : undefined} onClick={goalSheet}>{S.targetW ? fmtNum(S.targetW) : t('Goal')}</Button>
+            <Button size="sm" icon="plus" onClick={() => bwSheet()}>{t('Log')}</Button>
+          </div>}
       </div>
       <Segmented className="seg-range" of={t('Body weight')} value={range} onChange={setRange}
         options={rangeOptions()} />
@@ -984,7 +1006,7 @@ export default function Stats() {
       {/* the weekly rate and, with one set, how it sits in its corridor (#759) */}
       {S.bodyweight.length > 0 && <WeightRate S={S} />}
       {/* every weigh-in, week by week with its average (Discord 'Weight') */}
-      {S.bodyweight.length > 0 && <div className="row" style={{ justifyContent: 'flex-end', marginTop: 4 }}>
+      {!RO && S.bodyweight.length > 0 && <div className="row" style={{ justifyContent: 'flex-end', marginTop: 4 }}>
         <Button size="sm" variant="ghost" trailingIcon="chevronRight" onClick={weighInsSheet}>{t('All weigh-ins')}</Button>
       </div>}
       <SeasonDeco spot="stats-web" />
@@ -992,7 +1014,7 @@ export default function Stats() {
       {statsLinks}
     </section>}
 
-    <section className="stats-sect" id="stats-lifts" data-stats-sect="lifts" aria-labelledby="stats-h-lifts">
+    {show('lifts') && <section className="stats-sect" id="stats-lifts" data-stats-sect="lifts" aria-labelledby="stats-h-lifts">
       <h2 className="stats-sect-h" id="stats-h-lifts">{t('Lifts')}</h2>
     <div className="card" data-tour="stats-records">
       <SeasonDeco spot="stats-peek" />
@@ -1052,7 +1074,7 @@ export default function Stats() {
         <div className="ex-days" data-ex-days>{exList.map((p, i) => {
           const top = topSetOf(p.sets)
           const rir = top && effortOn ? rirOf(top) : null
-          return <div key={i} className="ex-day" {...tappable(() => exerciseHistorySheet(curEx))}>
+          return <div key={i} className="ex-day" {...(RO ? {} : tappable(() => exerciseHistorySheet(curEx)))}>
             <span className="ex-day-d">{fmtDate(p.d, true)}</span>
             <span className="ex-day-s">{top ? setLabel(curEx, strip(top), p.target, speedUnit) : ''}</span>
             <span className="ex-day-e">{rir != null && <span className="ex-eff" style={{ '--m': 1 - Math.min(4, Math.max(0, rir)) / 4 }}>{hd} {fmtNum(toScale(kind, rir))}</span>}</span>
@@ -1065,14 +1087,14 @@ export default function Stats() {
     {workouts.length > 0 && on('strength') && <StrengthLevelsCard S={S} />}
     {!effortOn && timeCard && <ExerciseTimeCard S={S} />}
     {!bodyOn && statsLinks}
-    </section>
+    </section>}
 
-    {hasEffortSect && <section className="stats-sect" id="stats-effort" data-stats-sect="effort" aria-labelledby="stats-h-effort">
+    {hasEffortSect && show('effort') && <section className="stats-sect" id="stats-effort" data-stats-sect="effort" aria-labelledby="stats-h-effort">
       <h2 className="stats-sect-h" id="stats-h-effort">{t('Effort')}</h2>
     {effortCard && <EffortCard S={S} />}
     {timeCard && <ExerciseTimeCard S={S} />}
     </section>}
 
-    <PartnerAd />
+    {!RO && <PartnerAd />}
   </>
 }

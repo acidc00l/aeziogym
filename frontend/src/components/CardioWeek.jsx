@@ -6,6 +6,7 @@
 import { useState } from 'react'
 import { useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
+import { readonlyView } from '../lib/readonly-view.js'
 import { t } from '../lib/i18n.js'
 import { fmtNum, fmtDate } from '../lib/format.js'
 import {
@@ -118,7 +119,7 @@ export default function CardioWeekCard({ S }) {
         <div className="cardio-num">{line}</div>
         {goal > 0 && now >= goal && <div className="small cardio-done">{t('Goal reached. Your heart says thanks.')}</div>}
       </div>
-      <Button size="sm" icon="target" onClick={goalSheet}>{label}</Button>
+      {!readonlyView() && <Button size="sm" icon="target" onClick={goalSheet}>{label}</Button>}
     </div>
     {goal > 0 && <div className="pbar" role="progressbar" aria-label={t('Cardio this week')} aria-valuemin={0} aria-valuemax={goal} aria-valuenow={Math.min(now, goal)}>
       <i style={{ '--p': Math.min(1, now / goal) }} />
