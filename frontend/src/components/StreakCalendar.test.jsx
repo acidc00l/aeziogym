@@ -3,7 +3,7 @@
 // a mark per week, the frozen week washed, a tapped week's reason, the how-to once. And your own
 // flame and freeze (components/StreakIconPicker.jsx) replacing the defaults everywhere.
 import React, { act } from 'react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRoot } from 'react-dom/client'
 import { DEF, useStore } from '../store/useStore.js'
 import { useUI } from '../store/useUI.js'
@@ -24,17 +24,24 @@ const mount = node => {
 const renderTop = () => { const sh = useUI.getState().sheets.at(-1); return mount(sh.render(() => useUI.getState().closeSheet(sh.id))) }
 const plus = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return isoOf(d) }
 
+// The clock is pinned (only Date, so React and the timers still run) to a Wednesday mid-month: the
+// calendar shows one month, so the weeks and days these tests look at must sit inside it whatever
+// day the suite really runs on.
+const FIXED_NOW = new Date('2026-03-18T12:00:00')
 // This week open, last week frozen, the four weeks before trained (they earned the freeze).
-const thisWeek = weekKey(todayISO(), 1)
+let thisWeek
 const seeded = () => ({ ...clone(DEF), weekStart: 1, workouts: [2, 3, 4, 5].map((k, i) => ({ id: 'w' + i, d: plus(thisWeek, -7 * k + 1), start: 1, end: 2, name: 'Push', entries: [] })) })
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(FIXED_NOW)
+  thisWeek = weekKey(todayISO(), 1)
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   useUI.setState({ sheets: [] })
   useStore.setState({ S: seeded(), user: null, tourSandbox: false })
   document.body.innerHTML = ''
 })
-afterEach(() => { act(() => { mounted.splice(0).forEach(r => r.unmount()) }) })
+afterEach(() => { act(() => { mounted.splice(0).forEach(r => r.unmount()) }); vi.useRealTimers() })
 
 describe('the calendar explains the streak', () => {
   it('marks every week, washes the frozen one and says why when tapped', () => {
@@ -83,7 +90,8 @@ describe('the calendar explains the streak', () => {
 
 describe('missed and moved planned days', () => {
   // Two weeks back: Push planned Mon and Wed, trained Mon, Wed missed; Thu was moved Push, trained.
-  const mon = plus(thisWeek, -14)
+  let mon
+  beforeEach(() => { mon = plus(thisWeek, -14) })
   const planState = () => ({ ...seeded(), routines: [{ id: 'r1', name: 'Push', ex: [] }], week: { 1: ['r1'], 3: ['r1'] },
     dayPlan: { [plus(mon, 3)]: 'r1' },
     workouts: [...seeded().workouts, { id: 'p1', d: mon, start: 1, end: 2, name: 'Push', routineId: 'r1', entries: [] }, { id: 'p2', d: plus(mon, 3), start: 3, end: 4, name: 'Push', routineId: 'r1', entries: [] }] })
