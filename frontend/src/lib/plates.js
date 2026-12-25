@@ -10,7 +10,7 @@
 // Logged weights stay the total on the bar (or the added load). Everything here is display.
 
 import { exerciseOf as exOf } from './exercises.js'
-import { usesBar, barTypeWeight } from './bar.js'
+import { usesBar, barForExercise } from './bar.js'
 import { isBw } from './history.js'
 import { weightIncrement } from './progression.js'
 import { ownedWeightsFor, ownedFloor } from './dumbbells.js'
@@ -246,7 +246,7 @@ export function baseWeightFor(S, exOrId) {
   if (!ex) return 0
   const own = S?.barWeights?.[ex.id]
   if (typeof own === 'number' && own >= 0) return own
-  return barTypeWeight(S, ex.eq) ?? 0
+  return barForExercise(S, ex) ?? 0
 }
 
 /**

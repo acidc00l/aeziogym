@@ -591,9 +591,11 @@ export function nextPrescription(S, cfg, routine) {
   if (policy === 'ladder' && mode === 'reps') return ladderPrescription(S, cfg, last, policy)
   if (policy === 'undulating' && mode === 'reps') {
     const out = undulatingPrescription(S, cfg, { policy, inc, unit, owned, assisted })
-    if (out && cw) {
-      // The day's reps stay, the weight is the coach's: the plan's, or the last one lifted.
-      const weight = cfg.weight > 0 ? cfg.weight : last?.weight > 0 ? last.weight : out.weight
+    // Aezio (fase 605): with no weight on the plan the coach leaves it to the rotation. Holding one weight
+    // on the heavy and the light day alike would make it no rotation at all.
+    if (out && cw && cfg.weight > 0) {
+      // The day's reps stay, the weight is the coach's.
+      const weight = cfg.weight
       return { ...out, kind: 'hold', weight, why: [COACH_SETS_WEIGHT, weight, unit] }
     }
     if (out) return out

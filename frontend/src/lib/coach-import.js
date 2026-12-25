@@ -14,6 +14,12 @@ import { stampWorkout } from './sync-merge.js'
 import { cleanCircuit, setCircuitAndSets } from './circuit.js'
 import { DEFAULT_GLYPH } from './glyphs.js'
 import { t } from './i18n.js'
+import { normalizePyramid, normalizePyramidRest, normalizePyramidWeight, flatFromPyramid } from './pyramid.js'
+import { clampIncline, clampLevel, inclineFits, levelFits } from './incline.js'
+import { isBellEx } from './dumbbells.js'
+import { starterBands, usesBands } from './bands.js'
+import { usesBar } from './bar.js'
+import { loadKindOf, withLoadKind } from './plates.js'
 import { REST, stopPass, saveRotation, chooseFixedWeek } from './rotation.js'
 import { addWeighIn, removeWeighIn, readingsOf, dailyModeOf } from './weigh-ins.js'
 import { convertBodyWeight, convertStep, convertWeight } from './units.js'
@@ -28,15 +34,20 @@ const signature = ex => JSON.stringify(ex || [])
 // no llegan, se quitan. `warmupSets` (el contador antiguo) solo se quita cuando llega un calentamiento (applyCoachConfig).
 // Fase 252: «último al fallo», back-off (con su paso `inc`) y sustitutos (`subs`) también los puede mandar el entrenador. Estas
 // cuatro claves, y las de la fase 239, solo se quitan si el entrenador las había mandado antes (src.coachKeys); lo que el
-// cliente puso por su cuenta se conserva. `subCfg` nunca lo manda el entrenador: es del cliente.
-const COACH_CORE_KEYS = ['sets', 'reps', 'sec', 'min', 'mode', 'weight', 'repsMin', 'prog', 'setsMax']
+// cliente puso por su cuenta se conserva.
+const COACH_CORE_KEYS = ['sets', 'reps', 'sec', 'min', 'm', 'mode', 'weight', 'repsMin', 'prog', 'setsMax']
 // Fase 239: en rutinas aplicadas antes de guardar src.coachKeys se siguen quitando si no llegan.
 const COACH_OPTION_KEYS_V239 = ['restSec', 'tempo', 'intensifier', 'warmup', 'warmupRows', 'note']
 const COACH_OPTION_KEYS_V252 = ['lastToFailure', 'backoff', 'inc', 'subs']
 // Fase 362: «por lado» (las repeticiones llegan ya como total de los dos lados) y «asistido» (el peso es ayuda:
 // menos es más difícil). Como las de la fase 252, solo se quitan si las había mandado el entrenador.
 const COACH_OPTION_KEYS_V362 = ['side', 'assisted']
-const COACH_OPTION_KEYS = [...COACH_OPTION_KEYS_V239, ...COACH_OPTION_KEYS_V252, ...COACH_OPTION_KEYS_V362]
+// Fase 605: descansos propios (calentamientos, entre lados, antes del siguiente), cardio (velocidad, inclinación, nivel),
+// pirámide, qué significa el peso de las mancuernas, isométrico que empieza solo, bandas y sustitutos con su propia pauta.
+const COACH_OPTION_KEYS_V605 = ['warmupRestSec', 'sideRestSec', 'nextRestSec', 'speed', 'incline', 'level', 'pyramid', 'pyramidRest', 'pyramidWeight', 'dbLoad', 'autoHold', 'bands', 'subCfg']
+const COACH_OPTION_KEYS = [...COACH_OPTION_KEYS_V239, ...COACH_OPTION_KEYS_V252, ...COACH_OPTION_KEYS_V362, ...COACH_OPTION_KEYS_V605]
+// «Sin temporizador» del cliente que un descanso del entrenador sustituye, como restOff con restSec.
+const REST_OFF_OF = { restSec: 'restOff', warmupRestSec: 'warmupRestOff', sideRestSec: 'sideRestOff', nextRestSec: 'nextRestOff' }
 const COACH_KEYS = [...COACH_CORE_KEYS, ...COACH_OPTION_KEYS]
 const INC_MAX = 50
 const COACH_NOTE_MAX = Math.min(280, NOTE_MAX)
@@ -60,9 +71,26 @@ function coachOptions(o, kind, reps, own = {}) {
   // Sustitutos (fase 252): los mismos filtros que al importar un plan (solo del catálogo, únicos, sin el propio ejercicio, hasta 5).
   const subs = cleanSubs(o.subs, own.id)
   if (subs.length) out.subs = subs
-  if (kind === 'cardio') return out
-  // Por lado: repeticiones o tiempo (un tiempo por lado es un tiempo en cada lado). Asistido: solo repeticiones.
-  if (o.side === true) out.side = true
+  const nextRest = clampInt(o.nextRestSec, 5, 600)
+  if (nextRest) out.nextRestSec = nextRest
+  if (kind === 'cardio') {
+    const speed = Number(o.speed)
+    if (speed > 0 && speed <= 60) out.speed = Math.round(speed * 10) / 10
+    const ex = EXIDX[own.id]
+    const incline = clampIncline(o.incline)
+    if (incline > 0 && inclineFits(ex)) out.incline = incline
+    const level = clampLevel(o.level)
+    if (level > 0 && levelFits(ex)) out.level = level
+    return out
+  }
+  const warmRest = clampInt(o.warmupRestSec, 5, 600)
+  if (warmRest) out.warmupRestSec = warmRest
+  const sideRest = clampInt(o.sideRestSec, 5, 600)
+  if (sideRest && o.side === true) out.sideRestSec = sideRest
+  if (kind === 'time' && typeof o.autoHold === 'boolean') out.autoHold = o.autoHold
+  if ((o.dbLoad === 'each' || o.dbLoad === 'total') && isBellEx(EXIDX[own.id])) out.dbLoad = o.dbLoad
+  // Por lado: repeticiones o tiempo, no en distancia (un tiempo por lado es un tiempo en cada lado). Asistido: solo repeticiones.
+  if (o.side === true && kind !== 'distance') out.side = true
   if (kind === 'reps' && o.assisted === true) out.assisted = true
   if (o.lastToFailure === true) out.lastToFailure = true
   const w = o.warmup
@@ -78,11 +106,12 @@ function coachOptions(o, kind, reps, own = {}) {
   if (kind !== 'reps') return out
   const tempo = normalizeTempo(o.tempo)
   if (tempo) out.tempo = tempo
+  if (o.side !== true && typeof o.band === 'string' && starterBands().some(b => b.id === o.band) && usesBands(null, own.id)) out.bands = [o.band]
   const x = o.intensifier
   if (x && typeof x === 'object') {
     const secs = clampInt(x.restSec, 5, 600)
     if (x.type === 'dropset') {
-      out.intensifier = { type: 'dropset', count: clampInt(x.count, 1, 5) || 1, pct: clampInt(x.pct, 5, 90) || 20 }
+      out.intensifier = { type: 'dropset', count: clampInt(x.count, 1, 5) || 1, pct: clampInt(x.pct, 5, 90) || 20, ...(x.on === 'last' ? { on: 'last' } : {}) }
     } else if (x.type === 'restpause') {
       out.intensifier = { type: 'restpause', totalReps: clampInt(x.totalReps, 1, 100) || reps || 8, restSec: secs || 30 }
     } else if (x.type === 'cluster') {
@@ -108,14 +137,45 @@ function cleanSubs(list, selfId) {
 // Una progresión que mande Aezio solo vale si la app la ofrece para ese modo.
 const validProg = (p, mode) => (typeof p === 'string' && (POLICIES_FOR[mode] || []).includes(p) ? p : null)
 
+// Pauta propia de los sustitutos (fase 605): {id: {sets, reps, repsMin?, repsMax?, sec?, mode?, weight?}}, el peso ya en la unidad
+// del perfil. Se guarda como la que pone el cliente en la app (routine-backups.js), sin las opciones del ejercicio principal.
+function subPlans(map, subs) {
+  const out = {}
+  if (!map || typeof map !== 'object' || Array.isArray(map)) return out
+  for (const id of subs || []) {
+    const own = Object.prototype.hasOwnProperty.call(map, id) ? map[id] : null
+    if (!own || typeof own !== 'object' || !(Number(own.sets) > 0)) continue
+    const { id: _id, ...cfg } = toConfig({ sets: own.sets, reps: own.reps, repsMin: own.repsMin, repsMax: own.repsMax, sec: own.sec, mode: own.mode, weight: own.weight, id })
+    out[id] = cfg
+  }
+  return cleanBackupConfigs(out, subs || [])
+}
+
 function toConfig(e) {
+  const cfg = baseConfig(e)
+  const plans = subPlans(e.subCfg, cfg.subs)
+  return Object.keys(plans).length ? { ...cfg, subCfg: plans } : cfg
+}
+
+function baseConfig(e) {
   const sets = Math.max(1, Math.min(20, Math.round(Number(e.sets)) || 3))
   const raw = e.coach
   if (isCardio(e.id)) return { id: e.id, sets, min: e.sec > 0 ? Math.max(1, Math.round(e.sec / 60)) : 20, ...coachOptions(raw, 'cardio', 0, e) }
   const weight = Number(e.weight) > 0 ? { weight: Number(e.weight) } : {}
+  // Distancia (fase 605): metros por serie (farmer walk, trineo…). La app no la progresa sola.
+  if (e.mode === 'distance') return { id: e.id, sets, mode: 'distance', m: clampInt(e.m, 1, 10000) || 20, ...weight, ...coachOptions(raw, 'distance', 0, e) }
   if (e.mode === 'time') {
     const prog = validProg(e.prog, 'time')
     return { id: e.id, sets, mode: 'time', sec: Math.max(1, Math.round(Number(e.sec)) || 45), ...weight, ...(prog ? { prog } : {}), ...coachOptions(raw, 'time', 0, e) }
+  }
+  // Pirámide (fase 605): repeticiones de cada serie, con su peso y su descanso si llegan. Las series y las repeticiones salen de ella,
+  // y no lleva intensificador, «último al fallo» ni back-off, como en la hoja del ejercicio.
+  const list = normalizePyramid(e.pyramid, raw?.side === true ? 2 : 1)
+  if (list.length > 1) {
+    const { intensifier: _x, lastToFailure: _f, backoff: _b, inc: _i, ...opts } = coachOptions(raw, 'reps', 0, e)
+    const rests = normalizePyramidRest(e.pyramidRest, list.length)
+    const weights = normalizePyramidWeight(e.pyramidWeight, list.length)
+    return { id: e.id, ...flatFromPyramid(list), ...weight, pyramid: list, ...(rests.length ? { pyramidRest: rests } : {}), ...(weights.length ? { pyramidWeight: weights } : {}), ...opts }
   }
   // Con rango («8-10»), la doble va de repsMin a repsMax: reps es el tope, como en el editor.
   const min = Math.round(Number(e.repsMin))
@@ -147,9 +207,12 @@ function applyCoachConfig(ex, next, before = null) {
   // Un calentamiento del entrenador sustituye al contador antiguo de series de calentamiento.
   if (next.warmup) delete ex.warmupSets
   // El descanso del entrenador sustituye a «sin temporizador» del cliente.
-  if (next.restSec) delete ex.restOff
+  for (const [key, off] of Object.entries(REST_OFF_OF)) if (next[key]) delete ex[off]
+  // Los sustitutos con pauta del entrenador se suman a los que el cliente haya configurado; en el mismo, manda el entrenador.
+  const clientSubs = next.subCfg && ex.subCfg && typeof ex.subCfg === 'object' ? { ...ex.subCfg } : null
   Object.assign(ex, next)
-  // El `subCfg` es del cliente, pero solo vale para los sustitutos que siguen en la lista.
+  if (clientSubs) ex.subCfg = { ...clientSubs, ...next.subCfg }
+  // El `subCfg` puede ser del cliente, pero solo vale para los sustitutos que siguen en la lista.
   if (ex.subCfg !== undefined && ('subs' in next || owned.includes('subs'))) {
     const cfg = cleanBackupConfigs(ex.subCfg, ex.subs || [])
     if (Object.keys(cfg).length) ex.subCfg = cfg
@@ -158,10 +221,43 @@ function applyCoachConfig(ex, next, before = null) {
   return Object.keys(next).filter(k => COACH_KEYS.includes(k))
 }
 
+/**
+ * Barra o máquina (fase 605): lo que ya pesa antes de poner discos, `baseKg` de cada ejercicio (0 = nada). Va a los ajustes del
+ * ejercicio (S.barWeights), que valen para todas las rutinas. Lo que haya puesto el cliente manda: solo se escribe si no hay nada
+ * o si lo que hay es lo último que mandó el entrenador (`prev`). Devuelve lo que queda como del entrenador.
+ */
+function applyCoachBases(s, bases, prev) {
+  const mine = {}
+  for (const [id, kg] of Object.entries(bases)) {
+    const value = s.unit === 'lb' ? convertWeight(kg, 'kg', 'lb') : kg
+    const now = s.barWeights?.[id]
+    if (now !== undefined && now !== null && now !== prev[id]) continue
+    if (now !== value) s.barWeights = { ...(s.barWeights || {}), [id]: value }
+    // Una máquina de discos no dice sola que se carga por los dos lados
+    if (value > 0 && !usesBar(id) && !loadKindOf(s.loadKind?.[id])) s.loadKind = withLoadKind(s.loadKind, id, 'pairs')
+    mine[id] = value
+  }
+  return mine
+}
+const baseOf = v => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 300 ? Math.round(v * 100) / 100 : null)
+const basesOf = list => Object.fromEntries(list.map(([id, v]) => [id, baseOf(v)]).filter(([, v]) => v !== null))
+/** Las bases que mandó el entrenador y siguen anotadas en las rutinas del plan (src.coachBars). */
+const knownBases = s => Object.assign({}, ...(s.routines || []).map(r => (r.src && r.src.coachBars) || {}))
+
+/** Las bandas que nombra el plan y el cliente aún no tiene: se añaden las del juego básico de la app. */
+function addNamedBands(s, ex) {
+  const named = new Set(ex.flatMap(e => (Array.isArray(e.bands) ? e.bands : [])))
+  const have = new Set((s.bands || []).map(b => b && b.id))
+  const missing = starterBands().filter(b => named.has(b.id) && !have.has(b.id))
+  if (missing.length) s.bands = [...(s.bands || []), ...missing]
+}
+
 const MAX_SEQUENCE = 28
 
 // Id fijo del grupo que crea un `type` del entrenador (fase238): reenviar el plan no acumula grupos.
 const COACH_GROUP = 'sg-aezio'
+// Superseries del entrenador (fase 605): un grupo por cada cadena de ejercicios unidos (`ss`), numerado en orden.
+const COACH_SUPERSET = 'sg-aezio-ss-'
 const GROUP_KEYS = ['sg', 'sgName', 'sgRest', 'sgCircuit', 'preType']
 
 /**
@@ -216,7 +312,8 @@ export function parseCoachPlan(raw, unit = 'kg') {
   const planId = Number(raw && raw.plan_id)
   if (!Number.isInteger(planId) || planId < 1) throw new Error(t('this isn’t an AezioGym plan file'))
   // parsePlan limpia a su manera el calentamiento, el intensificador y el descanso: el original va aparte (`coach`).
-  const stash = e => (e && typeof e === 'object' ? { ...e, coach: { restSec: e.restSec, tempo: e.tempo, intensifier: e.intensifier, warmup: e.warmup, note: e.note, lastToFailure: e.lastToFailure, backoff: e.backoff, inc: e.inc, subs: e.subs, side: e.side, assisted: e.assisted } } : e)
+  const stash = e => (e && typeof e === 'object' ? { ...e, coach: { restSec: e.restSec, tempo: e.tempo, intensifier: e.intensifier, warmup: e.warmup, note: e.note, lastToFailure: e.lastToFailure, backoff: e.backoff, inc: e.inc, subs: e.subs, side: e.side, assisted: e.assisted,
+    warmupRestSec: e.warmupRestSec, sideRestSec: e.sideRestSec, nextRestSec: e.nextRestSec, speed: e.speed, incline: e.incline, level: e.level, dbLoad: e.dbLoad, autoHold: e.autoHold, band: e.band, ss: e.ss, baseKg: e.baseKg, subCfg: e.subCfg } } : e)
   const withRaw = { ...raw, unit: 'kg', routines: Array.isArray(raw.routines) ? raw.routines.map(r => (r && Array.isArray(r.ex) ? { ...r, ex: r.ex.map(stash) } : r)) : raw.routines }
   const bundle = parsePlan(withRaw, unit)
   const routines = bundle.routines
@@ -224,7 +321,10 @@ export function parseCoachPlan(raw, unit = 'kg') {
     .map(r => ({
       id: r.id,
       name: String(r.name || t('Routine')),
-      ex: r.ex.map(toConfig),
+      ex: r.ex.map(e => toConfig({ ...e, subCfg: inUnit(e.coach.subCfg, unit) })),
+      // Unido en superserie con el siguiente, y lo que pesa la barra o la máquina: no son del ejercicio, se aplican aparte
+      links: r.ex.map(e => e.coach.ss === true),
+      bases: basesOf(r.ex.map(e => [e.id, e.coach.baseKg])),
       ...(validProg(r.prog, 'reps') ? { prog: r.prog } : {}),
       ...(parseType(r.type) ? { type: parseType(r.type) } : {}),
       ranges: r.ex.map(e => String(e.plan || ''))
@@ -239,6 +339,34 @@ export function parseCoachPlan(raw, unit = 'kg') {
     dropped: bundle.dropped,
     exerciseCount: routines.reduce((n, r) => n + r.ex.length, 0)
   }
+}
+
+/** Los pesos de la pauta de los sustitutos llegan en kg: se pasan a la unidad del perfil como el del ejercicio. */
+function inUnit(map, unit) {
+  if (unit !== 'lb' || !map || typeof map !== 'object' || Array.isArray(map)) return map
+  return Object.fromEntries(Object.entries(map).map(([id, c]) => [id, c && Number(c.weight) > 0 ? { ...c, weight: convertWeight(Number(c.weight), 'kg', unit) } : c]))
+}
+
+/**
+ * Superseries que manda el entrenador (fase 605). Los grupos que creó él se rehacen en cada envío; los del cliente se respetan,
+ * salvo en los ejercicios que ahora une el entrenador. Un grupo del cliente que se quede con un solo ejercicio se deshace.
+ */
+function applyCoachSupersets(ex, links) {
+  const drop = e => { for (const k of GROUP_KEYS) delete e[k] }
+  for (const e of ex) if (typeof e.sg === 'string' && e.sg.startsWith(COACH_SUPERSET)) drop(e)
+  let n = 0
+  for (let i = 0; i < ex.length - 1; i++) {
+    if (!links[i]) continue
+    n++
+    let j = i
+    while (links[j] && j < ex.length - 1) j++
+    for (let k = i; k <= j; k++) { drop(ex[k]); ex[k].sg = COACH_SUPERSET + n }
+    i = j
+  }
+  if (!n) return
+  const size = {}
+  for (const e of ex) if (e.sg) size[e.sg] = (size[e.sg] || 0) + 1
+  for (const e of ex) if (e.sg && size[e.sg] < 2) drop(e)
 }
 
 /** Qué pasará al confirmar. `changed`: la rutina ya no es la que se envió, y se sustituirá. */
@@ -288,6 +416,7 @@ function applyCoachSchedule(s, plan) {
 /** Aplica el plan sobre el borrador `s` (dentro de store.update). Devuelve true si también puso el horario del entrenador. */
 export function applyCoachPlan(s, plan) {
   const incoming = new Set(plan.routines.map(r => r.id))
+  const prevBases = knownBases(s)
   // Un plan nuevo sustituye a los anteriores de Aezio: si se quedaran, el cliente vería los días repetidos.
   // Las rutinas propias (sin `src`) y los entrenos hechos no se tocan.
   const gone = s.routines.filter(r => r.src && r.src.plan && !incoming.has(r.id)).map(r => r.id)
@@ -322,8 +451,11 @@ export function applyCoachPlan(s, plan) {
     } else if (current?.src?.coachType) {
       for (const e of ex) for (const k of GROUP_KEYS) delete e[k]
     }
+    if (!r.type) applyCoachSupersets(ex, r.links || [])
+    addNamedBands(s, ex)
+    const coachBars = applyCoachBases(s, r.bases || {}, prevBases)
     // El peso lo decide el entrenador: con `coachWeight` la app nunca lo cambia sola (progression.js)
-    const src = { plan: plan.planId, sig: signature(ex), ...(plan.coachWeight ? { coachWeight: true } : {}), ...(r.type ? { coachType: true } : {}), coachKeys }
+    const src = { plan: plan.planId, sig: signature(ex), ...(plan.coachWeight ? { coachWeight: true } : {}), ...(r.type ? { coachType: true } : {}), ...(Object.keys(coachBars).length ? { coachBars } : {}), coachKeys }
     if (current) {
       Object.assign(current, { name: r.name, ex, src })
       if (r.prog) current.prog = r.prog
@@ -367,12 +499,18 @@ export function applyCoachPatch(s, patch) {
     // El peso también llega en kg y se guarda en la unidad del perfil (también si el ejercicio tiene unidad propia, #657),
     // con la misma función y redondeo que un plan completo (parsePlan): el ajuste y el plan dan el mismo número.
     const weight = Number(change.weight) > 0 ? convertWeight(Number(change.weight), 'kg', unit) : change.weight
-    const next = toConfig({ id: ex.id, sets: change.sets, reps: change.reps, repsMin: change.repsMin, repsMax: change.repsMax, sec: change.sec, mode: change.mode, weight, prog: change.prog, setsMax: change.setsMax, inc, coach: change })
+    const next = toConfig({ id: ex.id, sets: change.sets, reps: change.reps, repsMin: change.repsMin, repsMax: change.repsMax, sec: change.sec, mode: change.mode, weight, prog: change.prog, setsMax: change.setsMax, inc, coach: change,
+      m: change.m, pyramid: change.pyramid, pyramidRest: change.pyramidRest,
+      pyramidWeight: Array.isArray(change.pyramidWeight) ? change.pyramidWeight.map(w => (Number(w) > 0 ? convertWeight(Number(w), 'kg', unit) : w)) : undefined,
+      subCfg: inUnit(change.subCfg, unit) })
     // Misma regla que el reenvío de un plan: solo se quita lo que el entrenador había mandado para este ejercicio.
     // Una rutina de antes de la fase 252 no guarda coachKeys: se parte de lo que cada ejercicio tiene ahora de la fase 239.
     const keys = routine.src.coachKeys || Object.fromEntries(routine.ex.map(x => [x.id, COACH_OPTION_KEYS_V239.filter(k => k in x)]))
     const sent = applyCoachConfig(ex, next, keys[ex.id] || [])
     routine.src.coachKeys = { ...keys, [ex.id]: sent }
+    addNamedBands(s, [ex])
+    const bars = applyCoachBases(s, basesOf([[ex.id, change.baseKg]]), knownBases(s))
+    if (Object.keys(bars).length) routine.src.coachBars = { ...(routine.src.coachBars || {}), ...bars }
     // Si la rutina seguía tal como la mandó el entrenador, sigue contando como «sin tocar por el cliente»
     if (untouched) routine.src.sig = signature(routine.ex)
     changed++

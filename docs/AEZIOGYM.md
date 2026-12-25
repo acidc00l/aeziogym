@@ -192,6 +192,32 @@ La web lee estos archivos sin pasar por la app, así que su nombre y formato tam
   termina solo y se puede reabrir 24 h). No se porta `checkUnfinishedWorkout` de la 1.2.4.
 - **Notificaciones push**: `syncPushSubscription` de la 1.4.5 hace lo que hacía `refreshPush`.
 
+### Opciones de un ejercicio que manda el entrenador (fase605, `lib/coach-import.js`)
+
+Llegan en cada ejercicio del plan (`bundle`) y del ajuste suelto (`patch`). Lo que no vale para ese ejercicio se descarta
+sin romper el plan, y lo que el cliente puso por su cuenta en una clave que el entrenador no manda se conserva.
+
+| Clave | Valor | Dónde vale |
+|---|---|---|
+| `warmupRestSec`, `sideRestSec`, `nextRestSec` | 5-600 s | calentamientos; entre lados (solo con `side`); antes del siguiente (también en cardio) |
+| `speed`, `incline`, `level` | km/h, %, 1-30 | cardio; inclinación y nivel, según la máquina |
+| `pyramid`, `pyramidWeight`, `pyramidRest` | hasta 10 series; repeticiones o `max`, kg, s | repeticiones; sin técnica, back-off ni «última al fallo». No progresa sola |
+| `mode: 'distance'` + `m` | 1-10000 m | no progresa sola |
+| `intensifier.on: 'last'` | | drop set solo en la última serie |
+| `ss: true` | | superserie con el siguiente; solo en el plan entero y en días sin tipo de sesión (grupos `sg-aezio-ss-N`) |
+| `subCfg` | `{id: {sets, reps…, weight}}` | pauta propia de los sustitutos de `subs` |
+| `baseKg` | 0-300 kg | barra o máquina vacía → `S.barWeights`; nunca pisa lo que puso el cliente (`routine.src.coachBars` recuerda lo enviado) |
+| `dbLoad` | `each`, `total` | mancuernas y kettlebells |
+| `band` | `b-yellow`, `b-red`, `b-green`, `b-blue`, `b-black` | ejercicios con banda; si falta en `S.bands`, se añade |
+| `autoHold` | booleano | isométricos: la cuenta atrás empieza sola |
+| `prog` | además, `undulating`, `density`, `time` | por ejercicio. La ondulante solo calcula el peso si el plan no trae ninguno |
+
+El peso que manda el entrenador, y el que anota el cliente, es siempre el **total, con la barra incluida**: `baseKg` solo cambia
+el reparto de discos y los calentamientos. Barra por defecto (`lib/bar.js`): 20 kg, y 10 kg en curl, predicador y press francés.
+
+Ejercicio propio de Aezio: **90001** «Press francés con dragon flag» (`catalogue/exercises/90001.json`; medios `clip/90001.webp` y
+`still/90001.webp`). Los ID desde 90001 quedan para ejercicios de Aezio.
+
 ### Seguridad del acceso interno
 
 La web llama por el nombre de contenedor `opengym-web`, así que `/api/internal/` solo se ofrece cuando

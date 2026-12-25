@@ -25,6 +25,18 @@ export const DEFAULT_BAR_LB = { barbell: 45, 'olympic barbell': 45, 'ez barbell'
 /** Whether this exercise (object or id) is done with a bar. */
 export const usesBar = exOrId => BAR_EQ.has(exOf(exOrId)?.eq)
 
+/**
+ * AezioGym (fase 605): curls, preacher curls and French presses with a straight bar are done with the
+ * short fixed bar, about 10 kg, not with the 20 kg olympic one. Read off the catalogue's English name.
+ * Same numbers as the EZ bar. The lifter's own weight for the exercise still wins (barWeightFor).
+ */
+const SMALL_BAR = /\bcurls?\b|preacher|skull|french press|triceps? extension|barbell lying extension/i
+const NOT_SMALL_BAR = /jefferson|squat|deadlift/i
+export const usesSmallBar = exOrId => {
+  const ex = exOf(exOrId)
+  return (ex?.eq === 'barbell' || ex?.eq === 'olympic barbell') && SMALL_BAR.test(ex.n || '') && !NOT_SMALL_BAR.test(ex.n || '')
+}
+
 /** The default bar weight for an equipment type, in the given unit. null off the list. */
 export const defaultBarWeight = (eq, unit) =>
   (unit === 'lb' ? DEFAULT_BAR_LB : DEFAULT_BAR_KG)[eq] ?? null
@@ -51,6 +63,12 @@ export function ownBarDefault(S, eq) {
 
 /** The bar an exercise of this type starts from: yours for the type, else the built-in. */
 export const barTypeWeight = (S, eq) => ownBarDefault(S, eq) ?? defaultBarWeight(eq, S?.unit)
+
+/** The bar this exercise starts from: the short bar for the ones done with it, else its type's. */
+export const barForExercise = (S, exOrId) => {
+  const ex = exOf(exOrId)
+  return usesSmallBar(ex) ? defaultBarWeight('ez barbell', S?.unit) : barTypeWeight(S, ex?.eq)
+}
 
 /**
  * A new S.barDefaults with the profile unit's `eq` set to `w`, or back on the built-in for
@@ -96,7 +114,7 @@ export function barWeightFor(S, exOrId) {
   const own = (S?.barWeights || {})[ex.id]
   if (own === 0) return 0
   if (own > 0) return own
-  return barTypeWeight(S, ex.eq)
+  return barForExercise(S, ex)
 }
 
 /**

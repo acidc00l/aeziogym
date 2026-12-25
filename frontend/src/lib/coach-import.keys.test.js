@@ -63,9 +63,9 @@ describe('claves nuevas al importar un plan', () => {
     expect(e.subs).not.toContain('1299')
   })
 
-  it('subCfg del entrenador no se acepta', () => {
-    const [e] = exOf([{ id: '1299', sets: 3, reps: 8, subs: ['1301'], subCfg: { 1301: { sets: 9 } } }])
-    expect(e.subCfg).toBeUndefined()
+  it('subCfg del entrenador: la pauta de un sustituto de la lista (fase 605)', () => {
+    const [e] = exOf([{ id: '1299', sets: 3, reps: 8, subs: ['1301'], subCfg: { 1301: { sets: 9 }, '0596': { sets: 3 } } }])
+    expect(e.subCfg).toEqual({ 1301: { sets: 9, reps: 10 } })
   })
 })
 

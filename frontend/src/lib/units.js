@@ -5,7 +5,7 @@
 import { isSideSet, syncSideAggregate } from './workout-model.js'
 import { workoutVolume } from './history.js'
 import { EXIDX } from './exercises.js'
-import { defaultBarWeight, barTypeWeight } from './bar.js'
+import { defaultBarWeight, barForExercise } from './bar.js'
 
 const LB_PER_KG = 2.2046226218
 
@@ -113,7 +113,7 @@ const convBarWeights = (bw, from, to, own, convOf = () => v => convertWeight(v, 
     if (v === 0) { out[id] = 0; continue }
     const eq = EXIDX[id]?.eq
     const c = eq && v === defaultBarWeight(eq, from) ? defaultBarWeight(eq, to) : convOf(id)(v)
-    if (eq && c === barTypeWeight({ unit: to, barDefaults: own }, eq)) continue
+    if (eq && c === barForExercise({ unit: to, barDefaults: own }, id)) continue
     out[id] = c
   }
   return out

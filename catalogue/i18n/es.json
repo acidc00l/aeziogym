@@ -26641,5 +26641,15 @@
       "Haz una pausa por un momento en la parte superior, luego baja lentamente el talón izquierdo de vuelta a la posición inicial.",
       "Repite el número de repeticiones deseado, luego cambia a la pierna derecha."
     ]
+  },
+  "90001": {
+    "name": "press francés con dragon flag",
+    "instructions": [
+      "Túmbate en un banco plano con la barra sujeta y los brazos rectos sobre el pecho.",
+      "Dobla solo los codos y baja la barra despacio por detrás de la cabeza.",
+      "Estira los codos hasta tener los brazos rectos otra vez y completa las repeticiones.",
+      "En la última, bloquea la barra sobre el pecho y eleva las piernas y la cadera hasta que el cuerpo quede recto de los hombros a los pies.",
+      "Baja el cuerpo despacio sin doblar la cadera y vuelve a subir con control."
+    ]
   }
 }

@@ -64404,5 +64404,16 @@
       "Ripeti per il numero di ripetizioni desiderato, quindi passa alla gamba destra."
     ],
     "description": "Un sollevamento del polpaccio su una gamba con fascia elastica attorno al piede. Allena i polpacci."
+  },
+  "90001": {
+    "name": "french press con dragon flag",
+    "description": "French press da sdraiato seguito da un dragon flag: il bilanciere sopra il petto fa da ancoraggio mentre lavora il core.",
+    "instructions": [
+      "Sdraiati su una panca piana tenendo il bilanciere con le braccia tese sopra il petto.",
+      "Piega solo i gomiti e abbassa lentamente il bilanciere dietro la testa.",
+      "Distendi i gomiti fino ad avere di nuovo le braccia tese e completa le ripetizioni.",
+      "Nell'ultima, blocca il bilanciere sopra il petto e solleva gambe e bacino finché il corpo è dritto dalle spalle ai piedi.",
+      "Abbassa il corpo lentamente senza piegare le anche e risali con controllo."
+    ]
   }
 }

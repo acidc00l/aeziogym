@@ -1,0 +1,23 @@
+{
+  "id": "90001",
+  "name": "barbell lying triceps extension with dragon flag",
+  "bodyPart": "upper arms",
+  "equipment": "barbell",
+  "target": "triceps",
+  "secondaryMuscles": [
+    "abdominals",
+    "lats"
+  ],
+  "category": "strength",
+  "needs": [
+    "bench"
+  ],
+  "description": "A lying triceps extension followed by a dragon flag: the bar held over the chest anchors the body while the core works.",
+  "instructions": [
+    "Lie on a flat bench holding the bar with straight arms over your chest.",
+    "Bend only your elbows and lower the bar slowly behind your head.",
+    "Extend your elbows until your arms are straight again and complete your repetitions.",
+    "On the last one, lock the bar over your chest and lift your legs and hips until your body is straight from shoulders to feet.",
+    "Lower your body slowly without bending at the hips, then come back up under control."
+  ]
+}

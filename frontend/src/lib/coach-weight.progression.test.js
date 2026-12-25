@@ -123,6 +123,14 @@ describe('progresión con coachWeight: el peso no se mueve', () => {
     expect(p2.why[0]).toMatch(/^Ready to go up/)
     expect(nextPrescription(S2, tri, NOCW)).toMatchObject({ kind: 'up', weight: 62.5 })
   })
+  it('undulating sin peso pautado: la rotación elige repeticiones y peso (fase 605)', () => {
+    const und = { id: LIFT, sets: 3, reps: 10, prog: 'undulating' }
+    const S = { unit: 'kg', workouts: [session(und, 60, [10, 10, 10], { dup: 0 })] }
+    const heavy = nextPrescription(S, und, CW)
+    expect(heavy.reps).toBe(6)
+    expect(heavy.weight).toBeGreaterThan(60)
+    expect(nextPrescription(S, und, NOCW).weight).toBe(heavy.weight)
+  })
   it('undulating con coachWeight mantiene el peso pautado', () => {
     const und = { id: LIFT, sets: 3, reps: 5, weight: 70, prog: 'undulating' }
     const S = { unit: 'kg', workouts: [session(und, 70, [5, 5, 5])] }

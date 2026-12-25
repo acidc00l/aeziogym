@@ -1,8 +1,9 @@
+import { usesSmallBar } from './bar.js'
 import { describe, expect, test } from 'vitest'
 import { PLATE_SIZES, DEFAULT_PAIRS, inventoryFor, pairsOf, ownsPlates, withPlatePairs, withStandardPlates, loadKindOf, withLoadKind, plateStack, plateDelta, loadKindFor, baseWeightFor, rowLoad, sameLoad, dropGrid } from './plates.js'
 import { EXDB } from './exercises-data.js'
 
-const idOf = eq => EXDB.find(e => e.eq === eq).id
+const idOf = eq => EXDB.find(e => e.eq === eq && !usesSmallBar(e)).id
 // A home gym: one pair of each size (the coach's inventory, 2026-09-01).
 const HOME = { unit: 'lb', plates: { lb: { 45: 1, 35: 1, 25: 1, 15: 1, 10: 1, 5: 1, 2.5: 1 } } }
 const homeInv = inventoryFor(HOME)
