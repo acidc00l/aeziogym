@@ -162,12 +162,13 @@ jobs:
       # Unit + component suite with v8 coverage and a JSON report for the stats step. No
       # retries: a test that only passes the second time is a bug. Order, time zone and clock
       # are shaken weekly in audit.yml.
+      # github-actions (AezioGym): each failure becomes an annotation, readable without the log.
       - name: Unit and component tests
         working-directory: frontend
         run: >
           npx vitest run
           --reporter=default --reporter=json --outputFile.json=test-results.json
-          --reporter=junit --outputFile.junit=junit.xml
+          --reporter=junit --outputFile.junit=junit.xml --reporter=github-actions
           --coverage --coverage.provider=v8 --coverage.include='src/**'
           --coverage.reporter=json-summary --coverage.reporter=text-summary
       # A broken import or bad JSX fails the build long before any test covers it.
