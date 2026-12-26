@@ -212,6 +212,10 @@ sin romper el plan, y lo que el cliente puso por su cuenta en una clave que el e
 | `autoHold` | booleano | isométricos: la cuenta atrás empieza sola |
 | `prog` | además, `undulating`, `density`, `time` | por ejercicio. La ondulante solo calcula el peso si el plan no trae ninguno |
 
+Figura del cliente (fase636): el plan puede traer `figure` (`male` o `female`, del sexo de su bitácora). La app pone con ella el diagrama
+corporal (`S.body`) y los dibujos de ejercicios la siguen. Solo si el cliente no la ha cambiado a mano; `S.coachFigure` recuerda la última
+que puso el entrenador. La API no cambia.
+
 El peso que manda el entrenador, y el que anota el cliente, es siempre el **total, con la barra incluida**: `baseKg` solo cambia
 el reparto de discos y los calentamientos. Barra por defecto (`lib/bar.js`): 20 kg, y 10 kg en curl, predicador y press francés.
 

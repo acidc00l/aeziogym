@@ -344,6 +344,7 @@ export function parseCoachPlan(raw, unit = 'kg') {
     planId,
     schedule: parseSchedule(raw.schedule, routines.map(r => r.id)),
     coachWeight: raw.coach_weight === true,
+    figure: raw.figure === 'female' || raw.figure === 'male' ? raw.figure : null,
     name: bundle.name,
     routines,
     skipped: (Array.isArray(raw.skipped) ? raw.skipped : []).map(String),
@@ -424,8 +425,20 @@ function applyCoachSchedule(s, plan) {
   return true
 }
 
+/**
+ * Figura del diagrama corporal según el sexo del cliente (fase636). Los dibujos de ejercicios la siguen (figureOf).
+ * Solo mientras el cliente no la haya cambiado a mano: `coachFigure` recuerda la última que puso el entrenador.
+ */
+function applyCoachFigure(s, figure) {
+  if (!figure || s.coachFigure === figure) return
+  const untouched = !s.exFigure && (s.coachFigure ? s.body === s.coachFigure : s.body !== 'female')
+  if (untouched) s.body = figure
+  s.coachFigure = figure
+}
+
 /** Aplica el plan sobre el borrador `s` (dentro de store.update). Devuelve true si también puso el horario del entrenador. */
 export function applyCoachPlan(s, plan) {
+  applyCoachFigure(s, plan.figure)
   const incoming = new Set(plan.routines.map(r => r.id))
   const prevBases = knownBases(s)
   // Un plan nuevo sustituye a los anteriores de Aezio: si se quedaran, el cliente vería los días repetidos.

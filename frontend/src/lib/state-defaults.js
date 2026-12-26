@@ -39,6 +39,8 @@ export const DEF = {
   scheduleMode: null,
   // Horario que fijó el entrenador de Aezio (fase237): { plan_id, sig, mode, at } o null. Con el mismo `sig` no se vuelve a aplicar.
   coachSchedule: null,
+  // Figura ('male' | 'female') que puso el entrenador según el sexo del cliente (fase636) o null: si el cliente la cambia, se respeta.
+  coachFigure: null,
   // Programmes (#159, lib/programmes.js): { [id]: programme }, merged per programme, and the one
   // running ({ id, startedOn, pausedOn?, cycle, bump, saved }) or null. Starting one writes its
   // schedule into `week` or `rotation` above, so everything that reads those follows it.
