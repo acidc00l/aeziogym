@@ -138,14 +138,15 @@ function cleanSubs(list, selfId) {
 const validProg = (p, mode) => (typeof p === 'string' && (POLICIES_FOR[mode] || []).includes(p) ? p : null)
 
 // Pauta propia de los sustitutos (fase 605): {id: {sets, reps, repsMin?, repsMax?, sec?, mode?, weight?}}, el peso ya en la unidad
-// del perfil. Se guarda como la que pone el cliente en la app (routine-backups.js), sin las opciones del ejercicio principal.
-function subPlans(map, subs) {
+// del perfil. Se guarda como la que pone el cliente en la app (routine-backups.js). Del ejercicio principal hereda solo el descanso
+// y la nota, con su «Objetivo: RIR 2» (fase 623): sin ellos, al cambiar al sustituto salía el descanso por defecto y se perdía el objetivo.
+function subPlans(map, subs, main = {}) {
   const out = {}
   if (!map || typeof map !== 'object' || Array.isArray(map)) return out
   for (const id of subs || []) {
     const own = Object.prototype.hasOwnProperty.call(map, id) ? map[id] : null
     if (!own || typeof own !== 'object' || !(Number(own.sets) > 0)) continue
-    const { id: _id, ...cfg } = toConfig({ sets: own.sets, reps: own.reps, repsMin: own.repsMin, repsMax: own.repsMax, sec: own.sec, mode: own.mode, weight: own.weight, id })
+    const { id: _id, ...cfg } = toConfig({ sets: own.sets, reps: own.reps, repsMin: own.repsMin, repsMax: own.repsMax, sec: own.sec, mode: own.mode, weight: own.weight, id, coach: { restSec: main.restSec, note: main.note } })
     out[id] = cfg
   }
   return cleanBackupConfigs(out, subs || [])
@@ -153,7 +154,7 @@ function subPlans(map, subs) {
 
 function toConfig(e) {
   const cfg = baseConfig(e)
-  const plans = subPlans(e.subCfg, cfg.subs)
+  const plans = subPlans(e.subCfg, cfg.subs, cfg)
   return Object.keys(plans).length ? { ...cfg, subCfg: plans } : cfg
 }
 

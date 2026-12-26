@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { parseCoachPlan, applyCoachPlan, applyCoachPatch } from './coach-import.js'
+import { backupSlotConfig } from './routine-backups.js'
 import { barWeightFor, usesSmallBar } from './bar.js'
 import { baseWeightFor, loadKindFor } from './plates.js'
 import { EXIDX, EXDB } from './exercises.js'
@@ -63,6 +64,16 @@ describe('opciones nuevas del entrenador', () => {
     expect(one(e).subCfg).toEqual({ [DUMB]: { sets: 4, reps: 12, repsMin: 10, weight: 20 } })
     expect(one(e, 'lb').subCfg[DUMB].weight).toBe(convertWeight(20, 'kg', 'lb'))
   })
+
+  it('el sustituto con pauta propia hereda el descanso y el objetivo, y nada más (fase 623)', () => {
+    const main = { id: BENCH, sets: 4, reps: 6, restSec: 180, note: 'Objetivo: RIR 2', tempo: '3:0:1', lastToFailure: true, nextRestSec: 240, subs: [DUMB, TREADMILL] }
+    const own = { [DUMB]: { sets: 3, repsMin: 6, repsMax: 8, weight: 60 }, [TREADMILL]: { sets: 1, mode: 'time', sec: 600 } }
+    const ex = one({ ...main, subCfg: own })
+    expect(ex.subCfg[DUMB]).toEqual({ sets: 3, reps: 8, repsMin: 6, weight: 60, restSec: 180, note: 'Objetivo: RIR 2' })
+    expect(ex.subCfg[TREADMILL]).toEqual({ sets: 1, min: 10, restSec: 180, note: 'Objetivo: RIR 2' })
+    // Lo que abre la app al pulsar el sustituto en el entreno
+    expect(backupSlotConfig(ex, DUMB, fresh(), 'aezio-36-0')).toMatchObject({ id: DUMB, sets: 3, restSec: 180, note: 'Objetivo: RIR 2' })
+  })
 })
 
 describe('reenvíos: lo del entrenador se quita, lo del cliente se queda', () => {
@@ -81,6 +92,15 @@ describe('reenvíos: lo del entrenador se quita, lo del cliente se queda', () =>
     s.routines[0].ex[0].subCfg = { [CURL]: { sets: 2, reps: 15 } }
     expect(apply(s, [{ id: BENCH, sets: 3, reps: 8, subs: [DUMB, CURL], subCfg: { [DUMB]: { sets: 4, reps: 10 } } }])[0].subCfg)
       .toEqual({ [CURL]: { sets: 2, reps: 15 }, [DUMB]: { sets: 4, reps: 10 } })
+  })
+
+  it('un ajuste cambia también el descanso y el objetivo del sustituto, y los quita si ya no llegan (fase 623)', () => {
+    const s = fresh()
+    const base = { id: BENCH, sets: 3, reps: 8, subs: [DUMB, CURL], subCfg: { [DUMB]: { sets: 4, reps: 10 } } }
+    apply(s, [{ ...base, restSec: 180, note: 'Objetivo: RIR 2' }])
+    const patch = more => { applyCoachPatch(s, { changes: [{ routine: 'aezio-36-0', ...base, ...more }] }); return s.routines[0].ex[0].subCfg }
+    expect(patch({ restSec: 120, note: 'Objetivo: RIR 1' })).toEqual({ [DUMB]: { sets: 4, reps: 10, restSec: 120, note: 'Objetivo: RIR 1' } })
+    expect(patch({})[DUMB]).toEqual({ sets: 4, reps: 10 })
   })
 
   it('un ajuste (patch) lleva pirámide con su peso en libras y la distancia', () => {

@@ -205,7 +205,7 @@ sin romper el plan, y lo que el cliente puso por su cuenta en una clave que el e
 | `mode: 'distance'` + `m` | 1-10000 m | no progresa sola |
 | `intensifier.on: 'last'` | | drop set solo en la última serie |
 | `ss: true` | | superserie con el siguiente; solo en el plan entero y en días sin tipo de sesión (grupos `sg-aezio-ss-N`) |
-| `subCfg` | `{id: {sets, reps…, weight}}` | pauta propia de los sustitutos de `subs` |
+| `subCfg` | `{id: {sets, reps…, weight}}` | pauta propia de los sustitutos de `subs`; cada uno hereda `restSec` y `note` del ejercicio principal (fase623) |
 | `baseKg` | 0-300 kg | barra o máquina vacía → `S.barWeights`; nunca pisa lo que puso el cliente (`routine.src.coachBars` recuerda lo enviado) |
 | `dbLoad` | `each`, `total` | mancuernas y kettlebells |
 | `band` | `b-yellow`, `b-red`, `b-green`, `b-blue`, `b-black` | ejercicios con banda; si falta en `S.bands`, se añade |
