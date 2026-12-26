@@ -94,6 +94,32 @@ describe('reenvíos: lo del entrenador se quita, lo del cliente se queda', () =>
       .toEqual({ [CURL]: { sets: 2, reps: 15 }, [DUMB]: { sets: 4, reps: 10 } })
   })
 
+  it('un segundo envío o ajuste respeta la pauta del cliente en otro sustituto y quita la del entrenador (fase 624)', () => {
+    const s = fresh()
+    const base = { id: BENCH, sets: 3, reps: 8, subs: [DUMB, CURL] }
+    const coach = { ...base, subCfg: { [DUMB]: { sets: 4, reps: 10 } } }
+    const mine = { sets: 2, reps: 15, restSec: 45 }
+    const now = () => s.routines[0].ex[0].subCfg
+    const patch = c => { applyCoachPatch(s, { changes: [{ routine: 'aezio-36-0', ...c }] }); return now() }
+    apply(s, [coach])
+    s.routines[0].ex[0].subCfg = { ...now(), [CURL]: mine }
+    expect(apply(s, [coach])[0].subCfg).toEqual({ [CURL]: mine, [DUMB]: { sets: 4, reps: 10 } })
+    expect(patch({ ...coach, restSec: 120 })).toEqual({ [CURL]: mine, [DUMB]: { sets: 4, reps: 10, restSec: 120 } })
+    expect(patch(base)).toEqual({ [CURL]: mine })
+    expect(apply(s, [base])[0].subCfg).toEqual({ [CURL]: mine })
+    // En el mismo sustituto manda el entrenador, y si deja de estar en la lista se va su pauta
+    expect(patch({ ...base, subCfg: { [CURL]: { sets: 5, reps: 5 } } })).toEqual({ [CURL]: { sets: 5, reps: 5 } })
+    expect(patch({ ...base, subs: [DUMB] })).toBeUndefined()
+  })
+
+  it('una rutina enviada antes de la fase 624 no deja pautas viejas del entrenador (fase 624)', () => {
+    const s = fresh()
+    const base = { id: BENCH, sets: 3, reps: 8, subs: [DUMB, CURL] }
+    apply(s, [{ ...base, subCfg: { [DUMB]: { sets: 4, reps: 10 } } }])
+    s.routines[0].src.coachKeys[BENCH] = s.routines[0].src.coachKeys[BENCH].filter(k => !k.includes(':'))
+    expect(apply(s, [base])[0].subCfg).toBeUndefined()
+  })
+
   it('un ajuste cambia también el descanso y el objetivo del sustituto, y los quita si ya no llegan (fase 623)', () => {
     const s = fresh()
     const base = { id: BENCH, sets: 3, reps: 8, subs: [DUMB, CURL], subCfg: { [DUMB]: { sets: 4, reps: 10 } } }

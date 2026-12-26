@@ -49,6 +49,7 @@ const COACH_OPTION_KEYS = [...COACH_OPTION_KEYS_V239, ...COACH_OPTION_KEYS_V252,
 // «Sin temporizador» del cliente que un descanso del entrenador sustituye, como restOff con restSec.
 const REST_OFF_OF = { restSec: 'restOff', warmupRestSec: 'warmupRestOff', sideRestSec: 'sideRestOff', nextRestSec: 'nextRestOff' }
 const COACH_KEYS = [...COACH_CORE_KEYS, ...COACH_OPTION_KEYS]
+const SUB_KEY = 'subCfg:'
 const INC_MAX = 50
 const COACH_NOTE_MAX = Math.min(280, NOTE_MAX)
 
@@ -203,6 +204,11 @@ function baseConfig(e) {
 // ahora no llega; si el cliente la puso por su cuenta, se queda. Devuelve las claves que ahora son del entrenador.
 function applyCoachConfig(ex, next, before = null) {
   const owned = Array.isArray(before) ? before : COACH_OPTION_KEYS_V239
+  // Pautas de sustitutos que puso el cliente (fase 624): todas menos las de los que mandó el entrenador («subCfg:ID»).
+  // Si había mandado alguna antes de anotar cuáles, no se sabe de quién es cada una: se quitan todas, como hasta entonces.
+  const coachSubs = owned.filter(k => k.startsWith(SUB_KEY)).map(k => k.slice(SUB_KEY.length))
+  const clientSubs = owned.includes('subCfg') && !coachSubs.length ? {}
+    : Object.fromEntries(Object.entries(ex.subCfg && typeof ex.subCfg === 'object' ? ex.subCfg : {}).filter(([id]) => !coachSubs.includes(id)))
   for (const key of COACH_CORE_KEYS) delete ex[key]
   for (const key of COACH_OPTION_KEYS) if (owned.includes(key)) delete ex[key]
   // Un calentamiento del entrenador sustituye al contador antiguo de series de calentamiento.
@@ -210,16 +216,20 @@ function applyCoachConfig(ex, next, before = null) {
   // El descanso del entrenador sustituye a «sin temporizador» del cliente.
   for (const [key, off] of Object.entries(REST_OFF_OF)) if (next[key]) delete ex[off]
   // Los sustitutos con pauta del entrenador se suman a los que el cliente haya configurado; en el mismo, manda el entrenador.
-  const clientSubs = next.subCfg && ex.subCfg && typeof ex.subCfg === 'object' ? { ...ex.subCfg } : null
   Object.assign(ex, next)
-  if (clientSubs) ex.subCfg = { ...clientSubs, ...next.subCfg }
+  if (Object.keys(clientSubs).length) ex.subCfg = { ...clientSubs, ...next.subCfg }
   // El `subCfg` puede ser del cliente, pero solo vale para los sustitutos que siguen en la lista.
   if (ex.subCfg !== undefined && ('subs' in next || owned.includes('subs'))) {
     const cfg = cleanBackupConfigs(ex.subCfg, ex.subs || [])
     if (Object.keys(cfg).length) ex.subCfg = cfg
     else delete ex.subCfg
   }
-  return Object.keys(next).filter(k => COACH_KEYS.includes(k))
+  return coachKeysOf(next)
+}
+
+/** Las claves que manda el entrenador en un ejercicio; de `subCfg`, además, de qué sustitutos: «subCfg:ID» (fase 624). */
+function coachKeysOf(cfg) {
+  return [...Object.keys(cfg).filter(k => COACH_KEYS.includes(k)), ...Object.keys(cfg.subCfg || {}).map(id => SUB_KEY + id)]
 }
 
 /**
@@ -436,7 +446,7 @@ export function applyCoachPlan(s, plan) {
       const mine = i >= 0 ? before.splice(i, 1)[0] : null
       const out = mine ? { ...mine } : { ...e }
       // Sin src.coachKeys (rutina de antes de la fase 252) → null: comportamiento de la fase 239.
-      const sent = mine ? applyCoachConfig(out, e, prevKeys ? prevKeys[e.id] || [] : null) : Object.keys(e).filter(k => COACH_KEYS.includes(k))
+      const sent = mine ? applyCoachConfig(out, e, prevKeys ? prevKeys[e.id] || [] : null) : coachKeysOf(e)
       coachKeys[e.id] = sent
       return out
     })

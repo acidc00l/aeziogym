@@ -103,7 +103,7 @@ Más opciones del ejercicio (fase252, AezioGym 1.4.5-aezio.8): cada ejercicio de
 `lastToFailure` (`true`; no en cardio), `backoff` (`true`; solo series con repeticiones, sin pirámide, y se ignora si el intensificador
 del entrenador es `restpause`), `inc` (número en kg, mayor que 0 y hasta 50: el paso del back-off; solo series con repeticiones; la app
 lo pasa a lb como el peso del plan, `convertStep`, y con `coach_weight` no mueve el peso, solo marca la bajada del back-off) y `subs` (de 0 a 5
-ids del catálogo, únicos y sin el propio ejercicio; lo inválido se descarta sin romper el plan). `subCfg` no lo manda el entrenador.
+ids del catálogo, únicos y sin el propio ejercicio; lo inválido se descarta sin romper el plan). `subCfg`: desde la fase605 también lo manda el entrenador (tabla de abajo).
 Propiedad de las claves: la app guarda en cada rutina `src.coachKeys` = `{idEjercicio: [claves que mandó el entrenador]}`; en un reenvío
 o un `patch` solo se quita una clave si estaba ahí y ya no llega, y lo que el cliente puso por su cuenta (sus sustitutos, su «último al
 fallo»…) se conserva. Las claves del entrenador mandan sobre el valor del cliente al llegar. Una rutina aplicada antes de la :153 (sin
@@ -205,7 +205,7 @@ sin romper el plan, y lo que el cliente puso por su cuenta en una clave que el e
 | `mode: 'distance'` + `m` | 1-10000 m | no progresa sola |
 | `intensifier.on: 'last'` | | drop set solo en la última serie |
 | `ss: true` | | superserie con el siguiente; solo en el plan entero y en días sin tipo de sesión (grupos `sg-aezio-ss-N`) |
-| `subCfg` | `{id: {sets, reps…, weight}}` | pauta propia de los sustitutos de `subs`; cada uno hereda `restSec` y `note` del ejercicio principal (fase623) |
+| `subCfg` | `{id: {sets, reps…, weight}}` | pauta propia de los sustitutos de `subs`; cada uno hereda `restSec` y `note` del ejercicio principal (fase623). `src.coachKeys` apunta cuáles mandó el entrenador (`subCfg:ID`) y los demás son del cliente (fase624) |
 | `baseKg` | 0-300 kg | barra o máquina vacía → `S.barWeights`; nunca pisa lo que puso el cliente (`routine.src.coachBars` recuerda lo enviado) |
 | `dbLoad` | `each`, `total` | mancuernas y kettlebells |
 | `band` | `b-yellow`, `b-red`, `b-green`, `b-blue`, `b-black` | ejercicios con banda; si falta en `S.bands`, se añade |
