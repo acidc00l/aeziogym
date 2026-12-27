@@ -93,6 +93,14 @@ const countsFor = (S, q, w, id, today) => routineIdsOf(w).includes(id)
     || (q.strict !== true && String(w.d || '') >= q.startsOn && String(w.d || '') <= today && namesRoutine(w, S.routines.find(r => r.id === id)?.name)))
 const isDone = (S, q, id, today) => S.workouts.some(w => countsFor(S, q, w, id, today))
 
+/**
+ * Every routine of your own running loop (lib/rotation.js), not only those of the segment in
+ * progress (fase653): a weekday left over from a fixed week that names one of them adds nothing,
+ * the loop already says when it comes. `[]` for a planner's queue or none. Mirrored in api/queue.js.
+ */
+export const loopIds = S => (queueOf(S) && S.queue.rotationId && S.queue.rotationId === S.rotation?.id && Array.isArray(S.rotation.sequence)
+  ? S.rotation.sequence : [])
+
 /** The week's sessions already done as of `today`, in slot order. `[]` without a queue. */
 export function queueDone(S, today = todayISO()) {
   const q = queueOf(S)
@@ -211,7 +219,8 @@ export function weekTally(S, today) {
   // deleted routine shows as rest on the strip, and effectiveRoutineIds drops it). "Covered by
   // the queue" is tested against the raw ids: a queue routine deleted mid-week is gone from
   // `q.ids`, but a weekday pointer to it is still not a day you planned yourself.
-  const unqueued = id => !(q && S.queue.ids.includes(id))
+  const loop = loopIds(S)
+  const unqueued = id => !(q && S.queue.ids.includes(id)) && !loop.includes(id)
   const ownIds = ids => [].concat(ids || []).filter(id => S.routines.some(r => r.id === id) && unqueued(id))
   const ownDays = Object.values(S.week || {}).filter(ids => ownIds(ids).length).length
   if (!q) return { done: thisWeek.length, planned: ownDays }

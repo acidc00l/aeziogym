@@ -30,7 +30,7 @@ import { programmeChip } from '../lib/programmes.js'
 import { markUndone, undoMarks } from '../lib/sync-merge.js'
 import {
   scheduleModeOf, queueRecovery, rotationIds, saveRotation, startNewPass, startPass, stopPass,
-  chooseRotation, chooseFixedWeek, sequenceOf, isSimpleSequence, segmentAt, REST,
+  chooseRotation, chooseFixedWeek, sequenceOf, isSimpleSequence, segmentAt, REST, activeRestFirst,
 } from '../lib/rotation.js'
 import { isOn } from '../lib/modules.js'
 import { groupRoutines, folderOpen, setFolderOpen, folderOf } from '../lib/routine-folders.js'
@@ -271,7 +271,7 @@ function Schedule({ S, update, nav, mode }) {
     title: t('Add to the rotation'),
     items: [
       ...(seq.length ? [{ icon: 'moon', label: t('Rest day'), sub: t('A day off before the next one'), onClick: () => setSeq([...seq, REST]) }] : []),
-      ...S.routines.map(r => ({
+      ...activeRestFirst(S.routines).map(r => ({
         icon: glyphOf(r.emoji), label: r.name, sub: seq.includes(r.id) ? t('Already in the loop: adds it again') : undefined, onClick: () => setSeq([...seq, r.id]),
       })),
     ],

@@ -108,9 +108,10 @@ describe('Day sheet list in a coach week', () => {
     dayOverrideSheet(todayISO())
     const host = renderTop()
     expect(heading(host)).toBe('Coach week')
-    const [coach, plain] = lists(host)
+    const [rests, coach, plain] = lists(host)
+    expect(rests).toEqual(['Rest / skip this day'])
     expect(coach).toEqual(['US W1 D2'])
-    expect(plain).toEqual(['US W1 D1', 'Core', 'Rest / skip this day'])
+    expect(plain).toEqual(['US W1 D1', 'Core'])
   })
 
   it('your own loop is headed Your loop, not Coach week', () => {
@@ -141,11 +142,29 @@ describe('Day sheet list in a coach week', () => {
     expect(rowOf(host, 'US W1 D1').querySelector('.ss').textContent).toBe(exCount(1))
   })
 
-  it('without a queue there is no heading and one plain list', () => {
+  it('without a queue there is no heading: the rest day and one plain list', () => {
     setS({ queue: null })
     dayOverrideSheet(todayISO())
     const host = renderTop()
     expect(heading(host)).toBeUndefined()
-    expect(lists(host)).toEqual([['US W1 D1', 'US W1 D2', 'Core', 'Rest / skip this day']])
+    expect(lists(host)).toEqual([['Rest / skip this day'], ['US W1 D1', 'US W1 D2', 'Core']])
+  })
+})
+
+describe('Los dos descansos juntos y arriba (fase653)', () => {
+  const act99 = { id: 'aezio-91-99', name: 'Descanso activo', emoji: null, ex: [{ id: '3666' }] }
+  it('descanso total el primero y descanso activo debajo, una sola vez, también dentro del bucle', () => {
+    setS({ routines: [...routines, act99], queue: null })
+    dayOverrideSheet(todayISO())
+    let host = renderTop()
+    expect(lists(host)[0]).toEqual(['Rest / skip this day', 'Descanso activo'])
+    expect(lists(host).flat().filter(n => n === 'Descanso activo')).toHaveLength(1)
+    setS({ routines: [...routines, act99], queue: { ...queue, ids: [...queue.ids, 'aezio-91-99'] } })
+    dayOverrideSheet(todayISO())
+    host = renderTop()
+    expect(lists(host)[0]).toEqual(['Rest / skip this day', 'Descanso activo'])
+    expect(lists(host).flat().filter(n => n === 'Descanso activo')).toHaveLength(1)
+    act(() => rowOf(host, 'Rest / skip this day').click())
+    expect(useStore.getState().S.dayPlan[todayISO()]).toBe('rest')
   })
 })

@@ -8,7 +8,7 @@ import React, { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRoot } from 'react-dom/client'
 import { useStore } from '../store/useStore.js'
-import { startFlow } from '../sheets.jsx'
+import { startFlow, dayOverrideSheet } from '../sheets.jsx'
 import { todayISO, isoOf, fmtDate } from '../lib/format.js'
 import Home from './Home.jsx'
 import { setLang } from '../lib/i18n.js'
@@ -182,6 +182,18 @@ describe('Home — coach week progress row', () => {
     expect(todayTitle()).toBe('Rest day')
     expect(status()).toBe('Next: US W1 D1')
     expect(chips()[0].className).toContain('on')
+  })
+
+  it('en rotación hay un acceso al descanso de hoy; sin sesión para hoy o en semana fija, no (fase653)', () => {
+    const btn = () => [...host.querySelectorAll('button')].find(b => b.textContent.trim() === 'Rest / skip this day')
+    setS(); mount()
+    expect(btn()).toBeTruthy()
+    act(() => btn().click())
+    expect(dayOverrideSheet).toHaveBeenCalledWith(todayISO())
+    act(() => setS({ dayPlan: { [todayISO()]: 'rest' } }))
+    expect(btn()).toBeUndefined()
+    act(() => setS({ queue: null, week: { [new Date().getDay()]: ['own'] } }))
+    expect(btn()).toBeUndefined()
   })
 
   it('a malformed queue from another client shows the weekday dots, never an empty card', () => {

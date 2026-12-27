@@ -30,7 +30,7 @@ const workRowsForMode = (entry = {}, mode = 'reps') => {
 import { t } from './i18n-core.js'
 import { isoRun, ltrRun } from './bidi.js'
 import { gymSplitView } from './gym-split.js'
-import { queueNext, pinState, queueLiveOn } from './queue.js'
+import { queueNext, pinState, queueLiveOn, loopIds } from './queue.js'
 import { isPyramid, pyramidLabel, pyramidTargetAt, pyramidWeightAt, PYRAMID_MAX } from './pyramid.js'
 
 // When a workout happened, as epoch ms: its own recorded start, else noon on its calendar day.
@@ -599,7 +599,9 @@ export function effectiveRoutineIds(S, iso, today = todayISO()) {
   const q = pin === 'open' ? ov : queueNext(S, iso, today)
   // The planner's weekday pointers stay hidden on the queue's day even when it has no session for
   // it (every remaining one pinned to another day): those sessions have their days.
-  const own = q || queueLiveOn(S, iso, today) ? weekday.filter(id => !S.queue.ids.includes(id)) : weekday
+  // Your own loop hides all its routines from today on, also on its rest days (fase653).
+  const loop = iso >= today ? loopIds(S) : []
+  const own = (q || queueLiveOn(S, iso, today) ? weekday.filter(id => !S.queue.ids.includes(id)) : weekday).filter(id => !loop.includes(id))
   return q ? [q, ...own] : own
 }
 export function effectiveRoutines(S, iso) {

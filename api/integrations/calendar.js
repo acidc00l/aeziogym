@@ -15,7 +15,7 @@
  * finished workouts are timed events in UTC.
  *
  * Pure, so the tests can feed it documents. docs/CALENDAR.md is the reference. */
-import { effectiveRoutineId, queueLiveOn } from '../queue.js';
+import { effectiveRoutineId, loopIds, queueLiveOn } from '../queue.js';
 import { libraryName } from '../coach/core/library.js';
 import { workoutTime } from './events.js';
 
@@ -70,14 +70,15 @@ export function dayRoutines(S, iso, today) {
   // A floating session is "today's" on every future day; it has no day of its own there.
   if (iso > today && queueLiveOn(S, iso) && !ov) {
     const wd = new Date(iso + 'T12:00:00').getDay();
-    const queued = new Set(Array.isArray(S.queue?.ids) ? S.queue.ids : []);
+    const queued = new Set([...(Array.isArray(S.queue?.ids) ? S.queue.ids : []), ...loopIds(S)]);
     return [].concat(S.week?.[wd] || []).filter(id => known.has(id) && !queued.has(id));
   }
   const first = effectiveRoutineId(S, iso);
   if (!first) return [];
   // A plain weekday can combine routines; an override or a queue session is one.
   const wd = new Date(iso + 'T12:00:00').getDay();
-  const week = [].concat(S.week?.[wd] || []).filter(id => known.has(id));
+  const loop = loopIds(S);
+  const week = [].concat(S.week?.[wd] || []).filter(id => known.has(id) && !loop.has(id));
   if (!ov && week.includes(first) && !queueLiveOn(S, iso)) return week;
   return [first];
 }

@@ -148,6 +148,13 @@ export function pinState(S, id, today = dayIn(Date.now(), S.reminder?.tz)) {
   return doneIds(S, q, today).has(id) ? 'done' : 'open';
 }
 
+// Every routine of the user's own running loop, not only the segment in progress: a weekday left
+// over from a fixed week that names one of them adds nothing (fase653; lib/queue.js loopIds).
+export function loopIds(S) {
+  const r = S.rotation;
+  return new Set(queueOf(S) && S.queue.rotationId && S.queue.rotationId === r?.id && Array.isArray(r.sequence) ? r.sequence : []);
+}
+
 // A weekday can hold a routine-id list (combine routines); the reminder only needs the first.
 // The `?.` on each routine entry is this copy's own: it reads whatever is on disk, including a
 // file written before PUT /api/data dropped null entries.
@@ -173,7 +180,8 @@ export function effectiveRoutineId(S, iso) {
   const known = sq ? sq.known : new Set((S.routines || []).map(r => r?.id));
   // A live queue has its known ids in `want`, and only known ids are looked up in it.
   const queued = live ? sq.queue.want : null;
-  return list.find(id => known.has(id) && !(live && queued.has(id))) || null;
+  const loop = loopIds(S);
+  return list.find(id => known.has(id) && !(live && queued.has(id)) && !loop.has(id)) || null;
 }
 
 // Is `iso` a day the queue speaks for, with sessions still to do? (`today === iso` here, so

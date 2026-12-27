@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { scheduleModeOf, queueRecovery, rotationIds, startPass, saveRotation, startNewPass, stopPass, refillAfter, refillIfComplete, chooseRotation, chooseFixedWeek, segmentAt, sequenceOf, isSimpleSequence, REST } from './rotation.js'
-import { queueNext, queueRemaining, queueView } from './queue.js'
+import { scheduleModeOf, queueRecovery, rotationIds, startPass, saveRotation, startNewPass, stopPass, refillAfter, refillIfComplete, chooseRotation, chooseFixedWeek, segmentAt, sequenceOf, isSimpleSequence, startCoachRotation, activeRestFirst, REST } from './rotation.js'
+import { queueNext, queueRemaining, queueView, weekTally } from './queue.js'
 import { effectiveRoutineIds } from './history.js'
 
 const routines = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }, { id: 'own', name: 'Core' }]
@@ -548,5 +548,149 @@ describe('rest days and repeats (#536)', () => {
     const s = loop([REST, 'gone'])
     expect(startPass(s, TODAY, NOW)).toBe(false)
     expect(s.queue).toBeNull()
+  })
+})
+
+// fase653: el 27/12/2026 un horario de entrenador puso Pecho en un día de descanso y, al mover el
+// descanso para arreglarlo, la app se saltó una sesión.
+describe('descansos y posición de la rotación (fase653)', () => {
+  const R7 = ['p', 'r', 'act', 'e', 'g', 'act', REST]
+  const rts = ['p', 'r', 'act', 'e', 'g'].map(id => ({ id, name: id.toUpperCase(), ex: [{ id: '0025' }] }))
+  const St = (over = {}) => ({ routines: rts, workouts: [], week: {}, dayPlan: {}, queue: null, rotation: null, ...over })
+  const D = n => `2026-09-${String(n).padStart(2, '0')}`
+  const at = d => Date.parse(d + 'T18:00:00')
+  const wk = (id, d) => ({ id: 'w' + id + d, d, start: at(d), end: at(d) + 3600000, routineId: id, routineIds: [id], name: id.toUpperCase(), entries: [] })
+  const day = (s, d) => effectiveRoutineIds(s, d, d)
+
+  it('mover el descanso delante, empezar de nuevo y devolverlo atrás no se salta la sesión que tocaba', () => {
+    const s = St()
+    saveRotation(s, R7, 'x', TODAY, NOW)
+    saveRotation(s, [REST, ...R7.slice(0, -1)], 'x', TODAY, NOW + 1)
+    expect(day(s, TODAY)).toEqual([])
+    startNewPass(s, TODAY, NOW + 2)
+    expect(day(s, TODAY)).toEqual([])                 // el descanso de delante es hoy
+    expect(day(s, D(13))).toEqual(['p'])
+    saveRotation(s, R7, 'x', TODAY, NOW + 3)
+    expect(s.queue.ids[0]).toBe('p')                  // antes: 'r'
+    expect(day(s, TODAY)).toEqual(['p'])
+  })
+
+  it('reordenar a mitad de vuelta sigue a la sesión, no al número', () => {
+    const s = St({ rotation: { id: 'r1', sequence: ['p', 'r', REST, 'e', 'g', REST], label: 'x', at: 3 } })
+    startPass(s, TODAY, NOW)
+    saveRotation(s, [REST, 'p', 'r', REST, 'e', 'g'], 'x', TODAY, NOW + 1)
+    expect(s.queue.ids).toEqual(['e', 'g'])
+    expect(s.queue.startsOn).toBe(TODAY)
+    saveRotation(s, ['e', 'g', REST, 'p', 'r', REST], 'x', TODAY, NOW + 2)
+    expect(s.queue.ids).toEqual(['e', 'g'])
+  })
+
+  it('guardar sin cambios no mueve nada, tampoco con una rutina repetida', () => {
+    const s = St({ rotation: { id: 'r1', sequence: ['p', 'act', 'r', 'act', REST], label: 'x', at: 2 } })
+    startPass(s, TODAY, NOW)
+    const before = structuredClone(s)
+    saveRotation(s, [...s.rotation.sequence], 'x', TODAY, NOW + 1)
+    expect(s).toEqual(before)
+  })
+
+  it('lo hecho en la vuelta sigue marcado al reordenar', () => {
+    const s = St()
+    saveRotation(s, R7, 'x', D(10), at(D(10)) - 1000)
+    s.workouts = [wk('p', D(10)), wk('r', D(11))]
+    saveRotation(s, [REST, ...R7.slice(0, -1)], 'x', TODAY, NOW)
+    expect(queueView(s, TODAY).items.map(i => i.state)).toEqual(['done', 'done', 'next', 'later', 'later'])
+    expect(day(s, TODAY)).toEqual(['act'])
+  })
+
+  it('quitar la sesión que tocaba pasa a la siguiente de la lista', () => {
+    const s = St({ rotation: { id: 'r1', sequence: ['p', REST, 'r', REST, 'e', REST], label: 'x', at: 2 } })
+    startPass(s, TODAY, NOW)
+    saveRotation(s, ['p', REST, REST, 'e', REST], 'x', TODAY, NOW + 1)
+    expect(s.queue.ids).toEqual(['e'])
+  })
+
+  it('quitar los descansos de un bucle tampoco vuelve al principio', () => {
+    const s = St({ rotation: { id: 'r1', sequence: ['p', 'r', REST, 'e', 'g'], label: 'x', at: 3 } })
+    startPass(s, TODAY, NOW)
+    saveRotation(s, ['p', 'r', 'e', 'g'], 'x', TODAY, NOW + 1)
+    expect(day(s, TODAY)).toEqual(['e'])
+    expect(s.queue.ids).toEqual(['e', 'g', 'p', 'r'])
+    expect(s.rotation.sequence).toEqual(['p', 'r', 'e', 'g'])
+  })
+
+  it('dos descansos delante son dos días', () => {
+    const s = St()
+    saveRotation(s, [REST, REST, 'p', 'r'], 'x', TODAY, NOW)
+    expect(s.queue.startsOn).toBe(D(14))
+  })
+
+  it('recorre vueltas enteras con el descanso delante o detrás, sin saltos', () => {
+    for (const seq of [R7, [REST, ...R7.slice(0, -1)]]) {
+      const s = St(); saveRotation(s, seq, 'x', D(1), at(D(1)) - 1000)
+      const got = []
+      for (let n = 1; n <= 21; n++) {
+        const id = day(s, D(n))[0]; got.push(id ?? REST)
+        if (id) { const x = wk(id, D(n)); s.workouts.push(x); refillAfter(s, x, D(n), x.end) }
+      }
+      expect(got).toEqual([...seq, ...seq, ...seq])
+    }
+  })
+
+  describe('horario del entrenador', () => {
+    it('sin nada entrenado empieza por la primera hoy', () => {
+      const s = St(); startCoachRotation(s, R7, 'x', TODAY, NOW)
+      expect(day(s, TODAY)).toEqual(['p'])
+      expect(s.queue.ids).toEqual(['p', 'r', 'act', 'e', 'g'])
+    })
+    it('sigue a la última sesión entrenada, no vuelve a Pecho', () => {
+      const s = St({ workouts: [wk('p', D(7)), wk('r', D(8)), wk('e', D(10)), wk('g', D(11))] })
+      startCoachRotation(s, R7, 'x', TODAY, NOW)
+      expect(day(s, TODAY)).toEqual(['act'])
+      const x = wk('act', TODAY); s.workouts.push(x); refillAfter(s, x, TODAY, x.end)
+      expect(day(s, D(13))).toEqual([])
+      expect(day(s, D(14))).toEqual(['p'])
+    })
+    it('cuenta el descanso que toca detrás de la última sesión', () => {
+      const s = St({ workouts: [wk('g', D(11))] })
+      startCoachRotation(s, ['p', 'r', 'e', 'g', REST], 'x', TODAY, NOW)
+      expect(day(s, TODAY)).toEqual([])
+      expect(day(s, D(13))).toEqual(['p'])
+    })
+    it('una rutina repetida se distingue por lo entrenado antes', () => {
+      const s = St({ workouts: [wk('p', D(8)), wk('r', D(9)), wk('act', D(10))] })
+      startCoachRotation(s, R7, 'x', TODAY, NOW)
+      expect(day(s, TODAY)).toEqual(['e'])
+      const t = St({ workouts: [wk('e', D(8)), wk('g', D(9)), wk('act', D(10))] })
+      startCoachRotation(t, R7, 'x', TODAY, NOW)
+      expect(day(t, TODAY)).toEqual(['p'])            // el descanso del 11 ya pasó
+    })
+    it('si hoy ya se ha entrenado, sigue mañana', () => {
+      const s = St({ workouts: [wk('otra', TODAY)] })
+      startCoachRotation(s, R7, 'x', TODAY, NOW)
+      expect(day(s, TODAY)).toEqual([])
+      expect(day(s, D(13))).toEqual(['p'])
+    })
+    it('una rotación sin descansos sigue igual por donde iba', () => {
+      const s = St({ workouts: [wk('r', D(11))] })
+      startCoachRotation(s, ['p', 'r', 'e'], 'x', TODAY, NOW)
+      expect(s.queue.ids).toEqual(['e', 'p', 'r'])
+    })
+  })
+
+  it('los días fijos antiguos no añaden rutinas del bucle, los propios sí', () => {
+    const s = St({ routines: [...rts, { id: 'own', name: 'Own', ex: [{ id: '0025' }] }], week: { 6: ['g', 'own'], 0: ['p'] } })
+    s.rotation = { id: 'r1', sequence: R7, label: 'x', at: 5 }
+    startPass(s, TODAY, NOW)                          // sábado, tramo ['act']
+    expect(day(s, TODAY)).toEqual(['act', 'own'])     // antes: también 'g'
+    const x = wk('act', TODAY); s.workouts.push(x); refillAfter(s, x, TODAY, x.end)
+    expect(day(s, D(13))).toEqual([])                 // descanso del bucle: antes salía 'p'
+    expect(weekTally(s, D(13)).planned).toBe(1)       // solo la suya
+    s.queue = null
+    expect(day(s, D(13))).toEqual(['p'])              // en semana fija, como siempre
+  })
+
+  it('el descanso activo del entrenador va el primero en las listas', () => {
+    const l = [{ id: 'aezio-91-0' }, { id: 'aezio-91-99' }, { id: 'mia99' }]
+    expect(activeRestFirst(l).map(r => r.id)).toEqual(['aezio-91-99', 'aezio-91-0', 'mia99'])
   })
 })

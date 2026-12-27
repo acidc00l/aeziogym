@@ -33,7 +33,7 @@
 // old pass would immediately tick an item of the new one.
 
 import { isoOf, todayISO, uid } from './format.js'
-import { queueOf, queueView } from './queue.js'
+import { queueDone, queueOf, queueRemaining, queueView } from './queue.js'
 
 const routineIdsOf = w => (Array.isArray(w?.routineIds) ? w.routineIds : (w?.routineId ? [w.routineId] : []))
 const dayAfter = iso => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + 1); return isoOf(d) }
@@ -54,6 +54,10 @@ export const rotationIds = S => {
 const newPass = (ids, label, rotationId, startsOn, since) => ({ ids, since, startsOn, label, rotationId })
 
 export const REST = 'rest'
+/** The trainer's «Descanso activo» (day 99 of any plan, core/Services/PlanSchedule.php in Aezio). */
+export const isActiveRest = r => /^aezio-\d+-99$/.test(String(r?.id || ''))
+/** Routines for a picker: the active rest first, so it sits right under the full rest day (fase653). */
+export const activeRestFirst = routines => [...routines.filter(isActiveRest), ...routines.filter(r => !isActiveRest(r))]
 const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return isoOf(d) }
 
 /**
@@ -89,6 +93,11 @@ export function segmentAt(seq, at = 0) {
   return { start, ids, rest, next: k }
 }
 
+/** Rest days written before the first session of `seq` (fase653): a loop that starts with them rests first. */
+const leadingRests = seq => { const i = seq.findIndex(id => id !== REST); return i < 0 ? 0 : i }
+/** The day a segment starting at `start` begins when the loop is started today: after those rests. */
+const firstDay = (seq, start, today) => (start === leadingRests(seq) ? addDays(today, start) : today)
+
 /** Workouts that could have credited `q`'s pass: dated on/after its startsOn, matching one of its ids. */
 const creditWindow = (s, q) => (s.workouts || [])
   .filter(w => String(w.d || '') >= q.startsOn && routineIdsOf(w).some(id => q.ids.includes(id)))
@@ -120,7 +129,7 @@ export function startPass(s, today = todayISO(), now = Date.now()) {
   if (seq.length && !isSimpleSequence(seq)) {
     const seg = segmentAt(seq, s.rotation.at)
     s.rotation = { ...s.rotation, at: seg.start }
-    s.queue = newPass(seg.ids, s.rotation.label || '', s.rotation.id, today, now)
+    s.queue = newPass(seg.ids, s.rotation.label || '', s.rotation.id, firstDay(seq, seg.start, today), now)
     return true
   }
   const ids = rotationIds(s)
@@ -139,9 +148,12 @@ export function saveRotation(s, ids, label, today = todayISO(), now = Date.now()
   if (!ids.length) return
   if (!isSimpleSequence(ids)) { saveLoop(s, ids, label, today, now); return }
   const prev = queueOf(s)
+  // A loop that loses its rests and repeats goes on from the session that was up next (fase653).
+  const old = sequenceOf(s)
+  const from = prev && ownsPass(s, prev) && old.length && !isSimpleSequence(old) ? keptStart(s, prev, ids, today) : 0
   s.rotation = { id: s.rotation?.id ?? uid(), sequence: ids, label }
   s.queue = {
-    ids,
+    ids: from ? [...ids.slice(from), ...ids.slice(0, from)] : ids,
     since: prev?.since ?? now,
     startsOn: prev?.startsOn ?? today,
     label,
@@ -166,23 +178,68 @@ export function saveRotation(s, ids, label, today = todayISO(), now = Date.now()
   }
 }
 
+const ownsPass = (s, q) => !!q && !!s.rotation && q.rotationId === s.rotation.id
+
+/** Each place of a loop as 'id#n', the n-th time that id appears: what tells two B's apart. */
+const placesOf = seq => { const seen = {}; return seq.map(id => id + '#' + (seen[id] = (seen[id] ?? -1) + 1)) }
+
+/**
+ * Where the running pass goes on in an edited loop (fase653). `at` is a place in the list, so an
+ * edit that moves things (a rest from the front to the end) must follow the SESSION that was up
+ * next, not the number: keeping the number skipped a session. A next session that was taken out
+ * hands over to the one after it in the old loop. The sessions of this pass just before it in the
+ * edited loop stay in the pass, so what was logged keeps its tick.
+ */
+function keptStart(s, prev, seq, today) {
+  const loop = ownsPass(s, prev) || !prev ? sequenceOf(s) : []
+  const old = loop.length && !isSimpleSequence(loop) ? loop : prev?.ids ?? loop
+  const base = old === loop ? segmentAt(old, s.rotation?.at)?.start ?? 0 : 0
+  const was = placesOf(old), now = placesOf(seq)
+  const next = prev ? prev.ids.indexOf(queueRemaining(s, today)[0]) : 0
+  let pos = -1
+  for (let i = 0; i < old.length && pos < 0; i++) {
+    const k = (base + Math.max(0, next) + i) % old.length
+    if (old[k] === REST) continue
+    pos = now.indexOf(was[k])
+    if (pos < 0) pos = seq.lastIndexOf(old[k])   // one of its repeats was taken out
+  }
+  if (pos < 0) return leadingRests(seq)
+  const mine = new Set(was.slice(base, base + (prev?.ids.length ?? 0)))
+  const ids = [seq[pos]]
+  while (pos > 0 && seq[pos - 1] !== REST && mine.has(now[pos - 1]) && !ids.includes(seq[pos - 1])) ids.push(seq[--pos])
+  return pos
+}
+
 /**
  * saveRotation for a loop with rest days or repeats (#536): the sequence is saved whole, and the
- * running pass becomes the segment at `at` (kept while it still starts a segment of the edited
- * loop, else the loop's first). The pass keeps its since/startsOn, so progress already logged
- * counts, and a segment the edit left complete rolls on to the next one, as a refill would.
+ * running pass becomes the segment that holds the session up next (keptStart). The pass keeps its
+ * since/startsOn, so progress already logged counts, and a segment the edit left complete rolls
+ * on to the next one, as a refill would.
+ *
+ * Rests at the front are rest days too (fase653): put there before anything of the pass is done,
+ * they make today a day off; taken away again, the pass comes back to the day it had to start,
+ * never before the rests that follow the last session trained.
  */
 function saveLoop(s, seq, label, today, now) {
   const prev = queueOf(s)
-  const ownPrev = !!prev && !!s.rotation && prev.rotationId === s.rotation.id
-  const at = Number.isInteger(s.rotation?.at) && s.rotation.at < seq.length && seq[s.rotation.at] !== REST ? s.rotation.at : 0
-  s.rotation = { id: s.rotation?.id ?? uid(), sequence: seq, label, at }
-  const seg = segmentAt(seq, at)
-  s.rotation.at = seg.start
+  const ownPrev = ownsPass(s, prev)
+  const oldSeq = sequenceOf(s)
+  const oldStart = segmentAt(oldSeq, s.rotation?.at)?.start
+  const oldLead = ownPrev && oldStart === leadingRests(oldSeq) ? oldStart : 0
+  const fresh = !prev || !queueDone(s, today).length
+  const seg = segmentAt(seq, keptStart(s, prev, seq, today))
+  const lead = seg.start === leadingRests(seq) ? seg.start : 0
+  let startsOn = prev?.startsOn ?? today
+  if (fresh && lead > oldLead) startsOn = later(startsOn, addDays(today, lead))
+  else if (fresh && lead < oldLead && startsOn > today) {
+    const back = later(today, afterLastTrained(s, seq, seg.start, today))
+    if (back < startsOn) startsOn = back
+  }
+  s.rotation = { id: s.rotation?.id ?? uid(), sequence: seq, label, at: seg.start }
   s.queue = {
     ids: seg.ids,
     since: prev?.since ?? now,
-    startsOn: prev?.startsOn ?? today,
+    startsOn,
     label,
     rotationId: s.rotation.id,
     ...(prev?.strict === true ? { strict: true } : {}),
@@ -193,6 +250,57 @@ function saveLoop(s, seq, label, today, now) {
     const last = lastCreditDay(s)
     advanceLoop(s, q, last, today, now)
   }
+}
+
+const later = (a, b) => (a > b ? a : b)
+
+/** The rest days right before place `start`, round the end of the loop. */
+const restsBefore = (seq, start) => {
+  let n = 0
+  while (n < seq.length && seq[(start - 1 - n + 2 * seq.length) % seq.length] === REST) n++
+  return n
+}
+
+/** Sessions of `seq` already trained, newest first: `[{ id, d }]`. A combined workout gives one each. */
+const trainedIn = (s, seq, today) => (s.workouts || [])
+  .filter(w => w?.d && w.d <= latestDay(today) && routineIdsOf(w).some(id => seq.includes(id)))
+  .sort((x, y) => (x.d === y.d ? (y.start || 0) - (x.start || 0) : x.d < y.d ? 1 : -1))
+  .flatMap(w => routineIdsOf(w).filter(id => seq.includes(id)).reverse().map(id => ({ id, d: w.d })))
+
+/** The first day place `start` may be trained: the day after the last session, plus the rests between. */
+const afterLastTrained = (s, seq, start, today) => {
+  const last = trainedIn(s, seq, today)[0]
+  return last ? addDays(dayAfter(last.d), restsBefore(seq, start)) : today
+}
+
+/**
+ * Starts a rotation sent by the trainer (fase653) where the client is, not always at its first
+ * session: right after the last session of it they trained, with the rests between them. A routine
+ * the loop holds twice is told apart by what was trained before it. Nothing of it trained yet: from
+ * the top. A day already trained (whatever the workout) is over: the loop goes on tomorrow.
+ */
+export function startCoachRotation(s, seq, label, today = todayISO(), now = Date.now()) {
+  stopPass(s, today)
+  const done = trainedIn(s, seq, today)
+  const sessions = seq.map((id, i) => i).filter(i => seq[i] !== REST)
+  let at = leadingRests(seq), startsOn = addDays(today, at)
+  if (done.length) {
+    // How many trained sessions in a row match the loop read backwards from its n-th session.
+    const run = n => { let k = 0; while (k < sessions.length && k < done.length && done[k].id === seq[sessions[(n - k + sessions.length) % sessions.length]]) k++; return k }
+    const best = sessions.map((_, n) => n).reduce((a, n) => (run(n) > run(a) ? n : a), 0)
+    at = sessions[(best + 1) % sessions.length]
+    startsOn = later(today, afterLastTrained(s, seq, at, today))
+  }
+  if ((s.workouts || []).some(w => w?.d === today)) startsOn = later(startsOn, dayAfter(today))
+  const id = uid()
+  if (isSimpleSequence(seq)) {
+    s.rotation = { id, sequence: seq, label }
+    s.queue = newPass([...seq.slice(at), ...seq.slice(0, at)], label, id, startsOn, now)
+    return
+  }
+  const seg = segmentAt(seq, at)
+  s.rotation = { id, sequence: seq, label, at: seg.start }
+  s.queue = newPass(seg.ids, label, id, startsOn, now)
 }
 
 /** The next segment of a loop with rest days or repeats, after `q`; `bound` is the day it closed. */
@@ -263,7 +371,7 @@ const lastCreditDay = (s, today) => {
 
 /**
  * Plan's "Start new pass": throw the current pass away and begin the saved sequence again, right
- * now. Today is its first day, so Home, Start and the day sheet all name its first session as
+ * now. Today is its first day (or its first rest day, when the loop starts with one), so Home, Start and the day sheet all name its first session as
  * today's, and nothing logged before this moment counts for it (`strict`, queue.js): a session
  * done earlier today was the old pass's, even under the same routine name.
  */
@@ -283,7 +391,7 @@ export function startNewPass(s, today = todayISO(), now = Date.now()) {
   const a = s.active
   const running = a && !a.backfill && Number.isFinite(a.start) && a.start <= now && routineIdsOf(a).some(id => ids.includes(id))
   const since = running ? (q ? sinceAfter(s, q, a.start) : a.start) : (q ? sinceAfter(s, q, now) : now)
-  s.queue = { ...newPass(ids, s.rotation.label || '', s.rotation.id, today, since), strict: true }
+  s.queue = { ...newPass(ids, s.rotation.label || '', s.rotation.id, loop ? firstDay(seq, loop.start, today) : today, since), strict: true }
 }
 
 /** Is `ids` some circular ordering of `seq`? (Both already normalized, so ids are unique.) */

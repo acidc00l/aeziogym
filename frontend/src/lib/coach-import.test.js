@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { todayISO } from './format.js'
 import { parseCoachPlan, coachPlanChanges, applyCoachPlan, coachNextRoutine, applyCoachPatch, applyCoachPending, applyCoachConfirm, applyCoachMeasure } from './coach-import.js'
 import { EXDB } from './exercises.js'
 import { effectiveRoutineIds } from './history.js'
@@ -370,6 +371,14 @@ describe('horario del entrenador (fase237)', () => {
     expect(s.coachSchedule).toMatchObject({ plan_id: 36, sig: 'rot111', mode: 'rotation' })
     const today = new Date(); const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
     expect(effectiveRoutineIds(s, iso)[0]).toBe('aezio-36-0')
+  })
+  it('rotación: sigue detrás de la última sesión del plan ya entrenada (fase653)', () => {
+    const s = full()
+    const d = new Date(Date.now() - 86400000), iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    s.workouts = [{ id: 'w1', d: iso, start: +d, end: +d + 1, routineId: 'aezio-36-2', routineIds: ['aezio-36-2'], name: 'Día 3', entries: [] }]
+    applyCoachPlan(s, withSchedule(rotSch()))
+    expect(effectiveRoutineIds(s, todayISO())).toEqual([])   // ayer el día 3: hoy, el descanso que le sigue
+    expect(s.queue.ids).toEqual(['aezio-36-0', 'aezio-36-1'])
   })
   it('el mismo sig reenviado no pisa un cambio del cliente', () => {
     const s = full()

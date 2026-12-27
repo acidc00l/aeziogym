@@ -216,6 +216,12 @@ Figura del cliente (fase636): el plan puede traer `figure` (`male` o `female`, d
 corporal (`S.body`) y los dibujos de ejercicios la siguen. Solo si el cliente no la ha cambiado a mano; `S.coachFigure` recuerda la última
 que puso el entrenador. La API no cambia.
 
+Rotación (fase653): un `schedule` de rotación nuevo empieza detrás de la última sesión del bucle que el cliente entrenó, con los
+descansos que tocan entre medias, y mañana si hoy ya ha entrenado (`startCoachRotation`, `lib/rotation.js`). Al reordenar el bucle se
+sigue a la sesión que tocaba, no a su número, y los descansos del principio cuentan como días. Con un bucle propio en marcha, los días
+fijos que nombran una rutina suya no añaden nada (`loopIds`, copiado en `api/queue.js`). «Descanso activo» (rutina `aezio-<plan>-99`)
+cuenta como sesión: hasta que se registra, el bucle no avanza; el descanso total (`rest`) pasa solo.
+
 El peso que manda el entrenador, y el que anota el cliente, es siempre el **total, con la barra incluida**: `baseKg` solo cambia
 el reparto de discos y los calentamientos. Barra por defecto (`lib/bar.js`): 20 kg, y 10 kg en curl, predicador y press francés.
 

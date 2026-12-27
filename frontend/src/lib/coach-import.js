@@ -20,7 +20,7 @@ import { isBellEx } from './dumbbells.js'
 import { starterBands, usesBands } from './bands.js'
 import { usesBar } from './bar.js'
 import { loadKindOf, withLoadKind } from './plates.js'
-import { REST, stopPass, saveRotation, chooseFixedWeek } from './rotation.js'
+import { REST, stopPass, startCoachRotation, chooseFixedWeek } from './rotation.js'
 import { addWeighIn, removeWeighIn, readingsOf, dailyModeOf } from './weigh-ins.js'
 import { convertBodyWeight, convertStep, convertWeight } from './units.js'
 import { cleanBackups, cleanBackupConfigs } from './routine-backups.js'
@@ -406,9 +406,7 @@ function applyCoachSchedule(s, plan) {
   if (sch.mode === 'rotation') {
     const seq = sch.sequence.filter(id => id === REST || have.has(id))
     if (!seq.some(id => id !== REST)) return false
-    stopPass(s)
-    s.rotation = null
-    saveRotation(s, seq, plan.name || '')
+    startCoachRotation(s, seq, plan.name || '')
     s.scheduleMode = 'rotation'
   } else {
     const days = {}

@@ -222,6 +222,13 @@ export default function Home() {
           {t('Choose a different workout')}
         </Button>
       </div>}
+      {/* The loop has no week strip to tap, so its day off had no door on Home (fase653): this
+          opens today's sheet, where the two rests come first. */}
+      {rotating && !S.active && !doneToday && !!routine && <div style={{ display: 'flex', justifyContent: 'center' }}>
+        <Button size="sm" variant="ghost" className="dim" icon="moon" onClick={() => dayOverrideSheet(todayISO())}>
+          {t('Rest / skip this day')}
+        </Button>
+      </div>}
       <SeasonDeco spot="home-hero" />
     </div>
 

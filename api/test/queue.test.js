@@ -316,6 +316,20 @@ test('queue: a rotation pass hides only the weekdays it covers', () => {
   assert.equal(effectiveRoutineId(S, '2026-09-14'), 'r1');
 });
 
+test('queue: the running loop hides all its routines from the weekdays, not only its segment (fase653)', () => {
+  const S = {
+    ...base,
+    week: { 1: ['r2', 'r3'] },
+    rotation: { id: 'x', sequence: ['r1', 'rest', 'r2', 'rest'], at: 0 },
+    queue: { ids: ['r1'], since: 1000, startsOn: '2026-09-15', label: 'L', rotationId: 'x' },
+  };
+  // Monday, still a rest day of the loop: r2 is the loop's, r3 is the athlete's own.
+  assert.equal(effectiveRoutineId(S, '2026-09-14'), 'r3');
+  assert.equal(effectiveRoutineId({ ...S, week: { 1: ['r2'] } }, '2026-09-14'), null);
+  // a planner's queue (no matching rotationId) hides only its own sessions, as before
+  assert.equal(effectiveRoutineId({ ...S, queue: { ...S.queue, rotationId: 'otra' } }, '2026-09-14'), 'r2');
+});
+
 test('queue: a strict pass (the app\'s "Start new pass") ignores a same-named workout from before since', () => {
   const early = { d: '2026-09-07', start: 500, routineIds: ['r1'], name: 'Push' };
   const loose = { ...base, workouts: [early], queue: { ids: ['r1', 'r2'], since: 1000, startsOn: '2026-09-07', label: 'R' } };
