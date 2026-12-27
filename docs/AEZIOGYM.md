@@ -227,6 +227,8 @@ el reparto de discos y los calentamientos. Barra por defecto (`lib/bar.js`): 20 
 
 Ejercicio propio de Aezio: **90001** «Press francés con dragon flag» (`catalogue/exercises/90001.json`; medios `clip/90001.webp` y
 `still/90001.webp`). Los ID desde 90001 quedan para ejercicios de Aezio.
+**90002** «Crunch para oblicuos con elevación de piernas sentado en máquina» (fase661): variante del 0600 con el asiento girado; oblicuos, sin recto
+abdominal. Sus medios `clip/90002.webp` y `still/90002.webp` son copia de los del 0600. Se pauta por lado, en superserie detrás del 0600.
 
 ### Seguridad del acceso interno
 

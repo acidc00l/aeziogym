@@ -64415,5 +64415,16 @@
       "Nell'ultima, blocca il bilanciere sopra il petto e solleva gambe e bacino finché il corpo è dritto dalle spalle ai piedi.",
       "Abbassa il corpo lentamente senza piegare le anche e risali con controllo."
     ]
+  },
+  "90002": {
+    "name": "crunch per obliqui con sollevamento gambe da seduto alla macchina",
+    "description": "Il crunch da seduto con sollevamento gambe, con il sedile girato di lato per far lavorare gli obliqui. Allena entrambi i lati.",
+    "instructions": [
+      "Gira il sedile di lato e siediti con la schiena contro lo schienale e i piedi sui poggiapiedi.",
+      "Afferra le maniglie o le barre laterali per garantire stabilità.",
+      "Contrai gli obliqui e solleva lentamente le gambe avvicinando il busto.",
+      "Fermati un momento in alto, poi torna lentamente alla posizione di partenza.",
+      "Completa le ripetizioni, gira il sedile dall'altro lato e ripeti."
+    ]
   }
 }

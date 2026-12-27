@@ -1,0 +1,20 @@
+{
+  "id": "90002",
+  "name": "lever seated oblique leg raise crunch",
+  "bodyPart": "waist",
+  "equipment": "leverage machine",
+  "machineKind": "ab-machine",
+  "target": "obliques",
+  "secondaryMuscles": [
+    "hip flexors"
+  ],
+  "category": "strength",
+  "description": "The seated leg raise crunch with the seat turned to one side, so the obliques do the work. Train both sides.",
+  "instructions": [
+    "Turn the seat to one side and sit with your back against the backrest and your feet on the footrests.",
+    "Grasp the handles or sidebars for stability.",
+    "Engage your side abs and slowly raise your legs while curling your torso towards them.",
+    "Pause for a moment at the top, then slowly return to the starting position.",
+    "Complete the repetitions, turn the seat to the other side and repeat."
+  ]
+}
