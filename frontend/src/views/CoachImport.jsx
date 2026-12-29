@@ -63,7 +63,8 @@ export default function CoachImport() {
     sessionStorage.removeItem('coach_plan_' + token)
     useUI.getState().toast(t('Your plan is in the app'))
     // A Inicio (fase672): ahí está la sesión de hoy con su «Empezar»; en Plan solo se ve la rutina.
-    nav('/home')
+    // Sin horario del entrenador, Inicio diría «Descanso total» y no habría qué empezar: entonces, Plan.
+    nav(plan.schedule ? '/home' : '/plan')
   }
 
   return <div className="narrow">
