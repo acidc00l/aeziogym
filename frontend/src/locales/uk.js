@@ -5982,4 +5982,9 @@ export default {
   "Your coach sets the weight: {0} {1}.": "Вагу задає тренер: {0} {1}.",
   // --- Horario del entrenador (fase237) ---
   "Your new plan is in the app, with the schedule your coach set.": "Твій новий план уже в застосунку, з розкладом, який задав тренер.",
+  // --- Empezar desde la rutina y aviso del círculo (fase672) ---
+  "Start this workout": "Почати це тренування",
+  "This is where you see and change your routine. To tick sets, start the workout.": "Тут можна переглянути й змінити програму. Щоб позначати підходи, почніть тренування.",
+  "Set done? Tap the circle to tick it.": "Підхід зроблено? Торкніться кружечка, щоб позначити.",
+  "Set done? Tap the circle, or pick your {0}, to tick it.": "Підхід зроблено? Торкніться кружечка або виберіть {0}, щоб позначити.",
 }

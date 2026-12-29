@@ -5981,4 +5981,9 @@ export default {
   "Your coach sets the weight: {0} {1}.": "Svorį nustato treneris: {0} {1}.",
   // --- Horario del entrenador (fase237) ---
   "Your new plan is in the app, with the schedule your coach set.": "Tavo naujas planas jau programėlėje, su trenerio nustatytu tvarkaraščiu.",
+  // --- Empezar desde la rutina y aviso del círculo (fase672) ---
+  "Start this workout": "Pradėti šią treniruotę",
+  "This is where you see and change your routine. To tick sets, start the workout.": "Čia matote ir keičiate savo rutiną. Kad žymėtumėte serijas, pradėkite treniruotę.",
+  "Set done? Tap the circle to tick it.": "Serija atlikta? Bakstelėkite apskritimą, kad pažymėtumėte.",
+  "Set done? Tap the circle, or pick your {0}, to tick it.": "Serija atlikta? Bakstelėkite apskritimą arba pasirinkite {0}, kad pažymėtumėte.",
 }

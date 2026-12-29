@@ -5985,4 +5985,9 @@ export default {
   "Your coach sets the weight: {0} {1}.": "Ağırlığı antrenörün belirler: {0} {1}.",
   // --- Horario del entrenador (fase237) ---
   "Your new plan is in the app, with the schedule your coach set.": "Yeni planın uygulamada, antrenörünün belirlediği programla birlikte.",
+  // --- Empezar desde la rutina y aviso del círculo (fase672) ---
+  "Start this workout": "Bu antrenmanı başlat",
+  "This is where you see and change your routine. To tick sets, start the workout.": "Burada rutinini görür ve değiştirirsin. Setleri işaretlemek için antrenmanı başlat.",
+  "Set done? Tap the circle to tick it.": "Set bitti mi? İşaretlemek için daireye dokun.",
+  "Set done? Tap the circle, or pick your {0}, to tick it.": "Set bitti mi? İşaretlemek için daireye dokun veya {0} seç.",
 }

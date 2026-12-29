@@ -74,6 +74,9 @@ import { nextOpenSet, workoutKeyAction } from '../lib/workout-keys.js'
 import { MUSCLE_NAME } from '../lib/muscles.js'
 import FocusView from './FocusView.jsx'
 import { startOrPreview } from '../components/StartSheets.jsx'
+import { aezioBuild } from '../lib/build-caps.js'
+import { useTourRunning } from '../lib/tour.js'
+import { firstWorkout, tickHintOn } from '../lib/tick-hint.js'
 import { isPaused, canPause, pauseWorkout, resumeWorkout } from '../lib/workout-pause.js'
 import { SeasonDeco } from '../components/Seasonal.jsx'
 import { entryDbLoad, bellsIn, ownedWeightsFor, stepOwned } from '../lib/dumbbells.js'
@@ -199,6 +202,7 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
   const working = useUI(s => s.work)
   const restEnds = useUI(s => s.timer?.endsAt)
   const swipeHint = useUI(s => (s.swipeHint?.idx === entryIdx ? s.swipeHint : null))
+  const touring = useTourRunning()
   const setFlash = useUI(s => (s.setFlash?.idx === entryIdx ? s.setFlash : null))
   const optsId = useId()
   const entry = S.active.entries[entryIdx]
@@ -920,6 +924,9 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
   // change, the row is ticked, or a rest or hold starts: rows are keyed by index, so an open row
   // could otherwise end up showing another set.
   const swipeOn = !!(wc.swipeSets && onCopySetAt && onRemoveSetAt)
+  // Aezio (fase672, lib/tick-hint.js): en el primer entreno, cómo se marca una serie, bajo la primera
+  // sin hacer del ejercicio en curso. Elegir el RIR o el RPE también la marca (pickEffort): lo dice.
+  const tickHintAt = aezioBuild() && !touring && S.active?.cur === entryIdx && tickHintOn(S) ? entry.sets.findIndex(x => !x.done) : -1
   const dismissHint = () => { if (useUI.getState().swipeHint) setUI({ swipeHint: null }) }
   const swipeRow = (s, i, row) => {
     if (!swipeOn) return row
@@ -1052,6 +1059,11 @@ function ExerciseBlock({ entryIdx, compact, listed, dense, editing, onToggle, on
               line under the inputs, so a narrow phone keeps all three columns. */}
           {!pairTail && cardio && effortOn && !isWarmupRow(s) && <div className="cardio-eff-line">
             <CardioEffortChip value={s.rpe ?? null} onOpen={() => effortPickerSheet('rpe', s.rpe ?? null, nv => onField(i, 'rpe', nv), { cardio: true })} />
+          </div>}
+          {tickHintAt === i && <div className="swhint tickhint" role="status">
+            <button type="button" onClick={() => update(s => { s.hints = { ...(s.hints || {}), tickSets: true } })}>
+              <Icon name="checkCircle" /><span>{col3?.eff ? t('Set done? Tap the circle, or pick your {0}, to tick it.', col3.hd) : t('Set done? Tap the circle to tick it.')}</span><Icon name="xmark" />
+            </button>
           </div>}
           {swipeHint && swipeHint.i === i && swipeOn && <div className="swhint">
             <button type="button" onClick={() => setUI({ swipeHint: null })}>
@@ -1412,6 +1424,8 @@ function ActiveWorkout() {
   const hintSeen = !!(S.hints && S.hints.swipeSets)
   const hintTm = useRef(null)
   useEffect(() => {
+    // En el primer entreno manda el aviso de cómo se marca (fase672); este sale en el siguiente.
+    if (aezioBuild() && firstWorkout(useStore.getState().S)) return
     if (!wc.swipeSets || hintSeen || !A.entries.length) return
     const startedAt = Date.now()
     let tm = null

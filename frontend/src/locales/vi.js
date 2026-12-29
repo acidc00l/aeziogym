@@ -5951,4 +5951,9 @@ export default {
   "Your coach sets the weight: {0} {1}.": "Huấn luyện viên đặt mức tạ: {0} {1}.",
   // --- Horario del entrenador (fase237) ---
   "Your new plan is in the app, with the schedule your coach set.": "Kế hoạch mới của bạn đã có trong ứng dụng, kèm lịch tập do huấn luyện viên đặt.",
+  // --- Empezar desde la rutina y aviso del círculo (fase672) ---
+  "Start this workout": "Bắt đầu buổi tập này",
+  "This is where you see and change your routine. To tick sets, start the workout.": "Đây là nơi xem và chỉnh sửa lịch tập. Để đánh dấu hiệp, hãy bắt đầu buổi tập.",
+  "Set done? Tap the circle to tick it.": "Xong hiệp? Chạm vào vòng tròn để đánh dấu.",
+  "Set done? Tap the circle, or pick your {0}, to tick it.": "Xong hiệp? Chạm vào vòng tròn hoặc chọn {0} để đánh dấu.",
 };

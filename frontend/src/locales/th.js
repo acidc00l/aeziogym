@@ -5996,4 +5996,9 @@ export default {
   "Your coach sets the weight: {0} {1}.": "โค้ชเป็นผู้กำหนดน้ำหนัก: {0} {1}",
   // --- Horario del entrenador (fase237) ---
   "Your new plan is in the app, with the schedule your coach set.": "แผนใหม่ของคุณอยู่ในแอปแล้ว พร้อมตารางที่โค้ชกำหนดไว้",
+  // --- Empezar desde la rutina y aviso del círculo (fase672) ---
+  "Start this workout": "เริ่มเวิร์กเอาต์นี้",
+  "This is where you see and change your routine. To tick sets, start the workout.": "ตรงนี้ไว้ดูและแก้ไขรูทีนของคุณ หากต้องการติ๊กเซ็ต ให้เริ่มเวิร์กเอาต์",
+  "Set done? Tap the circle to tick it.": "ทำเซ็ตเสร็จแล้ว? แตะวงกลมเพื่อติ๊ก",
+  "Set done? Tap the circle, or pick your {0}, to tick it.": "ทำเซ็ตเสร็จแล้ว? แตะวงกลมหรือเลือก {0} เพื่อติ๊ก",
 }

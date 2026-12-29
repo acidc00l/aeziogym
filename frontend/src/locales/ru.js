@@ -5989,4 +5989,9 @@ export default {
   "Your coach sets the weight: {0} {1}.": "Вес задаёт тренер: {0} {1}.",
   // --- Horario del entrenador (fase237) ---
   "Your new plan is in the app, with the schedule your coach set.": "Твой новый план уже в приложении, с расписанием, которое задал тренер.",
+  // --- Empezar desde la rutina y aviso del círculo (fase672) ---
+  "Start this workout": "Начать эту тренировку",
+  "This is where you see and change your routine. To tick sets, start the workout.": "Здесь можно посмотреть и изменить программу. Чтобы отмечать подходы, начните тренировку.",
+  "Set done? Tap the circle to tick it.": "Подход сделан? Нажмите на кружок, чтобы отметить.",
+  "Set done? Tap the circle, or pick your {0}, to tick it.": "Подход сделан? Нажмите на кружок или выберите {0}, чтобы отметить.",
 }

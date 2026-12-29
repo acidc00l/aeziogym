@@ -5925,4 +5925,9 @@ export default {
   "Your coach sets the weight: {0} {1}.": "Din træner bestemmer vægten: {0} {1}.",
   // --- Horario del entrenador (fase237) ---
   "Your new plan is in the app, with the schedule your coach set.": "Din nye plan er i appen, med den plan for ugen, som din træner har lagt.",
+  // --- Empezar desde la rutina y aviso del círculo (fase672) ---
+  "Start this workout": "Start denne træning",
+  "This is where you see and change your routine. To tick sets, start the workout.": "Her ser og ændrer du din rutine. Start træningen for at krydse sæt af.",
+  "Set done? Tap the circle to tick it.": "Færdig med sættet? Tryk på cirklen for at krydse det af.",
+  "Set done? Tap the circle, or pick your {0}, to tick it.": "Færdig med sættet? Tryk på cirklen, eller vælg din {0}, for at krydse det af.",
 }

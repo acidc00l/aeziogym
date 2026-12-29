@@ -5951,4 +5951,9 @@ export default {
   "Your coach sets the weight: {0} {1}.": "Váhu určuje trenér: {0} {1}.",
   // --- Horario del entrenador (fase237) ---
   "Your new plan is in the app, with the schedule your coach set.": "Tvůj nový plán je v aplikaci, s rozvrhem, který nastavil tvůj trenér.",
+  // --- Empezar desde la rutina y aviso del círculo (fase672) ---
+  "Start this workout": "Začít tento trénink",
+  "This is where you see and change your routine. To tick sets, start the workout.": "Tady vidíš a upravuješ svou rutinu. Série odškrtneš, až trénink začneš.",
+  "Set done? Tap the circle to tick it.": "Série hotová? Odškrtni ji klepnutím na kroužek.",
+  "Set done? Tap the circle, or pick your {0}, to tick it.": "Série hotová? Odškrtni ji klepnutím na kroužek nebo výběrem {0}.",
 }

@@ -5985,4 +5985,9 @@ export default {
   "Your coach sets the weight: {0} {1}.": "Ciężar ustala trener: {0} {1}.",
   // --- Horario del entrenador (fase237) ---
   "Your new plan is in the app, with the schedule your coach set.": "Twój nowy plan jest już w aplikacji, z harmonogramem ustawionym przez trenera.",
+  // --- Empezar desde la rutina y aviso del círculo (fase672) ---
+  "Start this workout": "Zacznij ten trening",
+  "This is where you see and change your routine. To tick sets, start the workout.": "Tu widzisz i zmieniasz swoją rutynę. Aby odhaczać serie, zacznij trening.",
+  "Set done? Tap the circle to tick it.": "Seria zrobiona? Dotknij kółka, aby ją odhaczyć.",
+  "Set done? Tap the circle, or pick your {0}, to tick it.": "Seria zrobiona? Dotknij kółka lub wybierz {0}, aby ją odhaczyć.",
 }

@@ -5985,4 +5985,9 @@ export default {
   "Your coach sets the weight: {0} {1}.": "코치가 무게를 정합니다: {0} {1}.",
   // --- Horario del entrenador (fase237) ---
   "Your new plan is in the app, with the schedule your coach set.": "새 플랜이 앱에 들어왔어요. 코치가 정한 일정이 함께 적용되었습니다.",
+  // --- Empezar desde la rutina y aviso del círculo (fase672) ---
+  "Start this workout": "이 운동 시작",
+  "This is where you see and change your routine. To tick sets, start the workout.": "여기서는 루틴을 보고 바꿀 수 있어요. 세트를 체크하려면 운동을 시작하세요.",
+  "Set done? Tap the circle to tick it.": "세트를 끝냈나요? 동그라미를 눌러 체크하세요.",
+  "Set done? Tap the circle, or pick your {0}, to tick it.": "세트를 끝냈나요? 동그라미를 누르거나 {0}을(를) 골라 체크하세요.",
 }

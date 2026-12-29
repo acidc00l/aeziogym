@@ -5988,4 +5988,9 @@ export default {
   "Your coach sets the weight: {0} {1}.": "A súlyt az edződ határozza meg: {0} {1}.",
   // --- Horario del entrenador (fase237) ---
   "Your new plan is in the app, with the schedule your coach set.": "Az új terved bent van az appban, az edződ által megadott beosztással.",
+  // --- Empezar desde la rutina y aviso del círculo (fase672) ---
+  "Start this workout": "Edzés indítása",
+  "This is where you see and change your routine. To tick sets, start the workout.": "Itt látod és módosítod a rutinodat. A sorozatok kipipálásához indítsd el az edzést.",
+  "Set done? Tap the circle to tick it.": "Kész a sorozat? Koppints a körre a kipipáláshoz.",
+  "Set done? Tap the circle, or pick your {0}, to tick it.": "Kész a sorozat? Koppints a körre, vagy válassz {0} értéket a kipipáláshoz.",
 }

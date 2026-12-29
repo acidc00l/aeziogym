@@ -5985,4 +5985,9 @@ export default {
   "Your coach sets the weight: {0} {1}.": "重量由教练设定：{0} {1}。",
   // --- Horario del entrenador (fase237) ---
   "Your new plan is in the app, with the schedule your coach set.": "你的新计划已在应用中，并带有教练设定的训练日程。",
+  // --- Empezar desde la rutina y aviso del círculo (fase672) ---
+  "Start this workout": "开始这次训练",
+  "This is where you see and change your routine. To tick sets, start the workout.": "这里用来查看和修改你的计划。要勾选组数，请先开始训练。",
+  "Set done? Tap the circle to tick it.": "这组做完了？点圆圈打勾。",
+  "Set done? Tap the circle, or pick your {0}, to tick it.": "这组做完了？点圆圈或选择 {0} 即可打勾。",
 }

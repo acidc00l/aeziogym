@@ -62,7 +62,8 @@ export default function CoachImport() {
     update(s => { applyCoachPlan(s, plan) })
     sessionStorage.removeItem('coach_plan_' + token)
     useUI.getState().toast(t('Your plan is in the app'))
-    nav('/plan')
+    // A Inicio (fase672): ahí está la sesión de hoy con su «Empezar»; en Plan solo se ve la rutina.
+    nav('/home')
   }
 
   return <div className="narrow">
