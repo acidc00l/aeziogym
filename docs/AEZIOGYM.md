@@ -230,6 +230,8 @@ Ejercicio propio de Aezio: **90001** «Press francés con dragon flag» (`catalo
 **90002** «Crunch para oblicuos con elevación de piernas sentado en máquina» (fase661): variante del 0600 con el asiento girado; oblicuos, sin recto
 abdominal. Sus medios `clip/90002.webp` y `still/90002.webp` son copia de los del 0600. Se pauta por lado, en superserie detrás del 0600.
 
+Nombres (fase681, AezioGym 1.4.5-aezio.22): `names-es.json` lleva los 7 ejercicios dados de alta en Aezio en diciembre (2165, 4347, 1547, 6234, 4058, 4982 y 9320) y el 2368 pasa a «Sentadilla dividida (split)». Al dar de alta o renombrar un ejercicio en Aezio, añadir aquí su nombre: `/contempt/exercises` avisa si falta.
+
 Primer entreno (fase672, AezioGym 1.4.5-aezio.21): la rutina (Plan → rutina) y la ficha de cada ejercicio llevan «Empezar este entreno», que empieza ESA rutina con `startOrPreview` o vuelve al entreno en marcha. En el primer entreno de un perfil, bajo la primera serie sin hacer, un aviso explica cómo se marca (`lib/tick-hint.js`); se va al marcar la primera serie, con el círculo o eligiendo el RIR, o al cerrarlo (`S.hints.tickSets`). El aviso de deslizar espera al segundo entreno. Al confirmar «Añadir a mi app» se abre Inicio si el plan trae horario; sin él, Plan. Todo solo con `aezioBuild()`.
 
 ### Seguridad del acceso interno

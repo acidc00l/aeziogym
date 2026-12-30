@@ -43,6 +43,15 @@ describe('AezioGym: nombres y búsqueda', () => {
     expect(exerciseNameClass(EXIDX['0025'])).toBe('')
     expect(exerciseNameSearchText(EXIDX['0025'])).toContain('barbell bench press')
   })
+  // fase681: dados de alta en Aezio después de generar names-es.json; el 2368 cambió de nombre en la fase675
+  it.each([
+    ['2165', 'Paso lateral con banda'], ['4347', 'Curl femoral de pie en máquina'], ['1547', 'Curl femoral de pie en polea'],
+    ['6234', 'Curl de bíceps en anillas'], ['4058', 'Dragon flag con elevación de piernas'], ['4982', 'Dragon flag negativo'],
+    ['9320', 'Suspensión isométrica en barra (supina)'], ['2368', 'Sentadilla dividida (split)'],
+  ])('el %s se llama como en Aezio', (id, name) => {
+    expect(EXIDX[id]).toBeTruthy()
+    expect(exerciseNameFor(EXIDX[id])).toBe(name)
+  })
   it('un ejercicio propio conserva su nombre', () => {
     expect(exerciseNameFor({ id: '0025', n: 'mío', custom: true })).toBe('mío')
   })
