@@ -234,6 +234,8 @@ Nombres (fase681, AezioGym 1.4.5-aezio.22): `names-es.json` lleva los 7 ejercici
 
 Fase687 (1.4.5-aezio.23): nombre en castellano de los 10 ejercicios del pack de 12 de Gym visual (3650, 4844, 0564, 5166, 3442, 0463, 1161, 7746, 1600 y 3551).
 
+Fase720 (1.4.5-aezio.24): `sw.js` pide las imágenes que no tiene saltándose la caché HTTP del navegador. Cloudflare pone `max-age` de 186 días también a los 404, y un ejercicio abierto antes de tener su archivo se quedaba sin imagen en ese dispositivo.
+
 Primer entreno (fase672, AezioGym 1.4.5-aezio.21): la rutina (Plan → rutina) y la ficha de cada ejercicio llevan «Empezar este entreno», que empieza ESA rutina con `startOrPreview` o vuelve al entreno en marcha. En el primer entreno de un perfil, bajo la primera serie sin hacer, un aviso explica cómo se marca (`lib/tick-hint.js`); se va al marcar la primera serie, con el círculo o eligiendo el RIR, o al cerrarlo (`S.hints.tickSets`). El aviso de deslizar espera al segundo entreno. Al confirmar «Añadir a mi app» se abre Inicio si el plan trae horario; sin él, Plan. Todo solo con `aezioBuild()`.
 
 ### Seguridad del acceso interno

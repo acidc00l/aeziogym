@@ -34,10 +34,11 @@ function worker(all = new Map()) {
     delete: async n => all.delete(n),
     match: async req => { for (const c of all.values()) { const hit = await c.match(req); if (hit) return hit } return undefined },
   }
-  const env = { net: { up: true, answer: null }, fetched: [], ranges: [], all, caches }
-  const fetch = async req => {
+  const env = { net: { up: true, answer: null }, fetched: [], ranges: [], modes: [], all, caches }
+  const fetch = async (req, init) => {
     const url = keyOf(req)
     env.fetched.push(url)
+    env.modes.push(init?.cache || 'default')
     env.ranges.push(typeof req === 'string' ? '' : req.headers?.get('range') || '')
     if (!env.net.up) throw new TypeError('Failed to fetch')
     if (env.net.answer) return env.net.answer(url)
@@ -132,6 +133,28 @@ describe('sw.js exercise media', () => {
         : new Response('no', { status: 401 })
     await w.get('/gif/a.gif'); await w.get('/gif/b.gif'); await w.get('/gif/c.gif')
     expect(w.media().urls()).toEqual([])
+  })
+
+  // Aezio, fase720: Cloudflare in front stamps a 404 for an image with max-age=186 days, so the
+  // browser's own HTTP cache kept answering "not found" long after the file was there.
+  it('a miss asks the server past the browser HTTP cache, so a remembered 404 does not stand in for a new file', async () => {
+    const w = worker()
+    const remembered = new Response('no', { status: 404, headers: { 'content-type': 'text/html' } })
+    w.net.answer = url => (w.modes.at(-1) === 'default' ? remembered.clone() : new Response('webp ' + url, { headers: { 'content-type': 'image/webp' } }))
+    expect((await w.get('/exercise-media/clip/1627.webp')).status).toBe(200)
+    expect(w.media().urls()).toEqual([ORIGIN + '/exercise-media/clip/1627.webp'])
+    // Once kept, it comes from the worker's cache and asks nobody.
+    await w.get('/exercise-media/clip/1627.webp')
+    expect(w.fetched).toHaveLength(1)
+  })
+
+  it('without a network a miss still gets what the browser HTTP cache holds', async () => {
+    const w = worker()
+    w.net.answer = () => {
+      if (w.modes.at(-1) !== 'default') throw new TypeError('Failed to fetch')
+      return new Response('webp', { headers: { 'content-type': 'image/webp' } })
+    }
+    expect((await w.get('/exercise-media/still/0452.webp')).status).toBe(200)
   })
 
   it('stays under its cap, dropping the least recently used first', async () => {

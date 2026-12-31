@@ -186,7 +186,12 @@ function media(e) {
       return range ? slice(hit, range) : hit
     }
     // The whole file for a range request: the one answer that can be kept.
-    return fetch(range ? e.request.url : e.request).then(res => {
+    // Past the browser's HTTP cache (Aezio, fase720): Cloudflare stamps every answer for an image,
+    // a 404 too, with max-age=186 days, and an exercise opened before its file existed stayed
+    // without a picture on that device. `no-cache` asks the server and takes a 304 for a good copy.
+    // Without a network the ordinary fetch still finds what the HTTP cache holds.
+    const req = range ? e.request.url : e.request
+    return fetch(req, { cache: 'no-cache' }).catch(() => fetch(req)).then(res => {
       const whole = range ? res.status === 200 : true
       if (whole && realMedia(res)) {
         touched.add(e.request.url)
