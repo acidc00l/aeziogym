@@ -48,6 +48,12 @@ describe('AezioGym: nombres y búsqueda', () => {
     ['2165', 'Paso lateral con banda'], ['4347', 'Curl femoral de pie en máquina'], ['1547', 'Curl femoral de pie en polea'],
     ['6234', 'Curl de bíceps en anillas'], ['4058', 'Dragon flag con elevación de piernas'], ['4982', 'Dragon flag negativo'],
     ['9320', 'Suspensión isométrica en barra (supina)'], ['2368', 'Sentadilla dividida (split)'],
+    // fase687: pack de 12 de Gym visual
+    ['3650', 'Salto al cajón'], ['4844', 'Salto en profundidad (depth jump)'],
+    ['0564', 'Salto lateral al cajón'], ['5166', 'Salto al cajón a una pierna'],
+    ['3442', 'Lanzamiento de balón medicinal por encima de la cabeza'], ['0463', 'Plancha frontal'],
+    ['1161', 'Remo en máquina de cardio (ergómetro)'], ['7746', 'Curl nórdico'],
+    ['1600', 'Salto de longitud a pies juntos'], ['3551', 'Desplazamiento lateral ida y vuelta'],
   ])('el %s se llama como en Aezio', (id, name) => {
     expect(EXIDX[id]).toBeTruthy()
     expect(exerciseNameFor(EXIDX[id])).toBe(name)
